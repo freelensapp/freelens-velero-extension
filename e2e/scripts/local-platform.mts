@@ -113,7 +113,7 @@ export const BINARIES = {
     },
   },
   kubectl: {
-    version: "1.37.3",
+    version: "1.37.4",
     checksums: {
       "linux-amd64": "9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c",
       "linux-arm64": "da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f",
