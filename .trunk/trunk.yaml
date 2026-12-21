@@ -45,6 +45,15 @@ lint:
         - cjs
         - mjs
   definitions:
+    # actionlint runs shellcheck on every `run:` script of a workflow whenever
+    # it finds shellcheck on PATH, so what it reports depends on the machine.
+    # An empty -shellcheck= turns that check off.
+    - name: actionlint
+      commands:
+        - name: lint
+          output: actionlint
+          run: actionlint -shellcheck= -format "{{json .}}" ${target}
+          success_codes: [0, 1]
     # See https://github.com/trunk-io/plugins/pull/1063
     # parse_regex is matched against the whole output of a batch, so `^`
     # needs `(?m)` to match at every line; without it Trunk reports only the
