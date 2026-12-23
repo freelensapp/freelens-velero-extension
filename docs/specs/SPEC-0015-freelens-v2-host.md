@@ -1877,11 +1877,14 @@ the table to be proven, as the evidence of T0.8 says, and the spec is Verified.
 **Amendment of 2026-12-23: the long suites at night and by hand** (REQ-215,
 HOST-20). Decided by the lead maintainer on 2026-12-23, with
 [the amendment of SPEC-0018](SPEC-0018-release-readiness.md#2026-12-23-the-long-suites-at-night-and-by-hand):
-on a pull request and on a push to main only the short checks run, the integration
-test with FND-10 and its ten sessions among them, and the suites of the views and the
-end to end tests run at night on main and when they are started by hand. REQ-215 is
-rewritten in place, with this paragraph beside it; HOST-20 stands as written, since
-what the workflows build and run does not change. The rules of `e2e/views-parts.json`
-stay as they are: a run started by hand with a base takes the parts that the files
-changed since that commit reach, where a pull request took the ones its files
-reached. What was decided while implementing is recorded in that amendment.
+on a pull request and on a push to main only short tests run, and the suites that need
+the real operator and the long sessions run at night on main and when they are started
+by hand. Which ones are which was decided while implementing, the same day: the
+integration test with FND-10 and its ten sessions is the short test in Freelens, and
+the suites of the views, the ones on the definitions alone among them, go to the night
+with the end to end tests. REQ-215 is rewritten in place, with this paragraph beside
+it; HOST-20 stands as written, since what the workflows build and run does not change.
+The rules of `e2e/views-parts.json` stay as they are: a run started by hand with a
+base takes the parts that the files changed since that commit reach, where a pull
+request took the ones its files reached. The rest of what was decided while
+implementing is recorded in that amendment.

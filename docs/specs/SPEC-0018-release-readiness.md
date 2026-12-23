@@ -7,7 +7,7 @@
 - **Reviewed main:** not relevant: the subject of this spec is the release of the extension, its checks and its documents
 - **Freelens validation target:** Freelens v2, the validation target of [SPEC-0015](SPEC-0015-freelens-v2-host.md), freelensapp/freelens `b9b53e16056578c5407312eba5823a089972f6d5`, the commit of the tag v2.0.0 of the release Freelens 2.0.0
 - **Dependencies:** every spec of v1.0.0, SPEC-0001 to SPEC-0017; [D10 of SPEC-0015](SPEC-0015-freelens-v2-host.md#d10-the-version-and-the-release), the version line, with no prerelease before 1.0.0 since [the amendment](#2026-11-09-no-prerelease-before-100) of 2026-11-09; the fifth milestone, done and reviewed: its review gate passed with the lead maintainer on 2026-11-09
-- **Approval:** Approved by the lead maintainer on 2026-11-09, with D1 to D19 as proposed; D11b is carried out with an owner of the npm scope `@freelensapp` when the first prerelease is asked for. Amended the same day, decided by the lead maintainer on 2026-11-09: the version, tag and release workflows are the template's of the organization; what the requirements below asked beyond it is not taken; and the README follows the template too, with no `CHANGELOG.md` and no Verify a release ([the amendment](#2026-11-09-the-release-flow-of-the-template)). Amended the same day as well, decided by the lead maintainer on 2026-11-09: the checks that go beyond the other extensions and were not made are not taken; the ones made, the HTTPS and the direct route of FND-10, the ceilings of the bundles and the identities of the roles, stay ([the amendment](#2026-11-09-the-checks-beyond-the-other-extensions)). Amended the same day once more, decided by the lead maintainer on 2026-11-09: there is no prerelease, and 1.0.0 is the first publication; what a prerelease was for, the proof of the assets, the check by version and the drift watch before it, is made for 1.0.0, and D11b is carried out when 1.0.0 is asked for ([the amendment](#2026-11-09-no-prerelease-before-100)). Amended the same day a fourth time, decided by the lead maintainer on 2026-11-09 and recorded on 2026-11-10: the environment `publishing` stays the template's, with no required reviewer, and the second step of D11b is not taken ([the amendment](#2026-11-09-the-environment-of-the-template)). Amended the same day a fifth time, decided by the lead maintainer on 2026-11-09 and recorded on 2026-11-10: the README has the sections of the other extensions, with no Troubleshooting ([the amendment](#2026-11-09-the-sections-of-the-other-extensions)). Amended on 2026-12-23, decided by the lead maintainer that day: the suites of the views and the end to end tests run at night on main and when they are started by hand, not on a pull request or a push to main ([the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand)). D8 is not taken, decided by the lead maintainer on 2026-11-09: the pre-review stays the visual one of the other extensions; the scan is not kept
+- **Approval:** Approved by the lead maintainer on 2026-11-09, with D1 to D19 as proposed; D11b is carried out with an owner of the npm scope `@freelensapp` when the first prerelease is asked for. Amended the same day, decided by the lead maintainer on 2026-11-09: the version, tag and release workflows are the template's of the organization; what the requirements below asked beyond it is not taken; and the README follows the template too, with no `CHANGELOG.md` and no Verify a release ([the amendment](#2026-11-09-the-release-flow-of-the-template)). Amended the same day as well, decided by the lead maintainer on 2026-11-09: the checks that go beyond the other extensions and were not made are not taken; the ones made, the HTTPS and the direct route of FND-10, the ceilings of the bundles and the identities of the roles, stay ([the amendment](#2026-11-09-the-checks-beyond-the-other-extensions)). Amended the same day once more, decided by the lead maintainer on 2026-11-09: there is no prerelease, and 1.0.0 is the first publication; what a prerelease was for, the proof of the assets, the check by version and the drift watch before it, is made for 1.0.0, and D11b is carried out when 1.0.0 is asked for ([the amendment](#2026-11-09-no-prerelease-before-100)). Amended the same day a fourth time, decided by the lead maintainer on 2026-11-09 and recorded on 2026-11-10: the environment `publishing` stays the template's, with no required reviewer, and the second step of D11b is not taken ([the amendment](#2026-11-09-the-environment-of-the-template)). Amended the same day a fifth time, decided by the lead maintainer on 2026-11-09 and recorded on 2026-11-10: the README has the sections of the other extensions, with no Troubleshooting ([the amendment](#2026-11-09-the-sections-of-the-other-extensions)). Amended on 2026-12-23, decided by the lead maintainer that day: on a pull request and on a push to main only short tests run, and the suites that need the real operator and the long sessions run at night on main and when they are started by hand; which ones those are, the suites of the views and the end to end tests, was decided while implementing ([the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand)). D8 is not taken, decided by the lead maintainer on 2026-11-09: the pre-review stays the visual one of the other extensions; the scan is not kept
 
 Governed by [AGENTS.md](../../AGENTS.md). A completed draft is not approval to
 implement.
@@ -2643,9 +2643,7 @@ Decided by the lead maintainer on 2026-12-23:
 The reason is the hosted runners, which every repository of the organization shares,
 twenty jobs at a time. In December 2026 a run of the views held six of them for 108
 minutes in all, and a run of the end to end tests one for about 14, at every push to
-main and at every pull request that reached them, the ones of the bots included. The
-integration test, FND-10 and the ten sessions on the definitions of the release
-alone, takes four to five minutes: it is the short test, and does not change.
+main and at every pull request that reached them, the ones of the bots included.
 
 In the places above: REQ-285 with REG-01, the table of where each check runs, the
 second step of the release flow and D2. No check is removed, skipped or loosened:
@@ -2655,6 +2653,11 @@ meets it in the run of the night after its merge.
 
 Decided while implementing, on 2026-12-23:
 
+- The short test in Freelens is the integration test alone, FND-10 and the ten
+  sessions on the definitions of the release, four to five minutes, and it does not
+  change. Every suite of the views is a long one: the three parts that need the
+  server of the release, and with them, in the same workflow, the three on the
+  definitions alone, which take 8 to 17 minutes each.
 - The hours, 05:17 UTC for the views and 05:47 for the end to end tests, are among
   the quiet ones of the organization.
 - A run of the night runs when the last commit of main is less than thirty hours old,
@@ -2667,13 +2670,16 @@ Decided while implementing, on 2026-12-23:
   file: the updates of the actions change those files, and would start the suite.
 - A run of the views started by hand takes every part or, with the input `base`, a
   commit, the parts that the files changed since it reach, by the rules of
-  `e2e/views-parts.json`, which stay as they were.
+  `e2e/views-parts.json`, which stay as they were. A `base` that is not the SHA of a
+  commit fails the plan.
 - The parts of the views run three at a time, so that a run holds three runners at
   most.
 - The long suites are due as well before the merge of a change that only they prove,
   the views, the main process, the modules of common, the scripts of the environment
   or a move of the validation target, on its branch or on a machine of a developer:
   [TESTING.md](../development/TESTING.md#when-the-long-suites-run) says which and how.
+- Any other change, an update of a library or of a tool among them, does not wait for
+  the long suites: it meets them in the run of the night after its merge.
 - Before a release both are started on main with every part, before the pull request
   of the version is merged.
 

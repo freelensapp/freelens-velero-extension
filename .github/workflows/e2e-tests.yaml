@@ -1,8 +1,8 @@
 name: E2E tests
 
 # The hosted runners are shared by the repositories of the organization, and a
-# run holds one for about fifteen minutes: no push and no pull request starts
-# it. When to start it by hand is in docs/development/TESTING.md.
+# run holds one for about 14 minutes: no push and no pull request starts it.
+# When to start it by hand is in docs/development/TESTING.md.
 on:
   # The fixtures and the transport proof with the server of the release, at
   # night, on main, when the job `night` finds a reason to run.

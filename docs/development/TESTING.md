@@ -135,8 +135,18 @@ gh workflow run views-tests.yaml --ref <branch> -f base="$(git merge-base origin
 ```
 
 A run takes the last commit pushed to the branch: a commit pushed after it needs
-another run. Wait for it and read it before the merge. When the changes since `base`
+another run. It takes the branch as it is, its workflow with it, and not merged with
+main: bring a branch that is behind main up to date before the start. On a branch
+without the change of 2026-12-23 that wrote this rule, the views know no `base` and
+run their six parts at once. Wait for the run and read it before the merge. `base` is
+the SHA of a commit, and the plan refuses anything else. When the changes since `base`
 reach no part the check is green and nothing ran, as the log of the plan says.
+
+The branch of a fork is not in this repository, and `--ref` does not find it. For the
+pull request of a fork, start the run on the copy that a maintainer makes of the
+commit they reviewed, as
+[AGENTS.md](../../AGENTS.md#fork-prs-review-only) says, or run the suites on a machine
+of a developer once its code was read.
 
 Or run the same suites on a machine of a developer, with Docker and, for the views,
 the Freelens `FREELENS_APP` names:
@@ -727,7 +737,7 @@ suites in one run of the runner of `pnpm e2e:views`, within two hours; then, on
 the environment with its fixtures, whatever the suites found, once the environment
 came up, it removes the fixtures of the tabs with the cleanup of the fixtures and
 verifies the installation they leave. A run holds three hosted runners at most: by
-the times of the parts in December 2026, 9 to 23 minutes each, a run of every part
+the times of the parts in December 2026, 8 to 24 minutes each, a run of every part
 takes about forty minutes. Until 2026-12-23 every part ran beside the others, and a
 run took about as long as its longest part: on 2026-11-06 the one job took 57
 minutes, and the first run of four parts 21, its longest part 20 minutes 56 seconds, each part about eight minutes of
