@@ -1,50 +1,57 @@
 name: E2E tests
 
+# The hosted runners are shared by the repositories of the organization, and a
+# run holds one for about fifteen minutes: no push and no pull request starts
+# it. When to start it by hand is in docs/development/TESTING.md.
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - "*"
-    # The fixtures and the transport proof run the scripts of the environment
-    # and the main process built from src/main and src/common, never the
-    # renderer: a pull request that changes only the renderer, the suites of
-    # the views, the documents, the unit tests or the configuration of the
-    # linters does not run them. Any other file does, and so do every push to
-    # main and the run of every night.
-    paths:
-      - "**"
-      - "!src/renderer/**"
-      - "!e2e/__tests__/**"
-      - "!e2e/views-parts.json"
-      - "!integration/**"
-      - "!environment-tests/**"
-      - "!docs/**"
-      - "!**/*.md"
-      - "!**/*.test.ts"
-      - "!**/*.test.tsx"
-      - "!LICENSE"
-      - "!.github/**"
-      - "!.trunk/**"
-      - "!.claude/**"
-      - "!.renovaterc.json*"
-      - "!knip.jsonc"
-      - "!biome.jsonc"
-      - .github/workflows/e2e-tests.yaml
-      - .nvmrc
-  # The fixtures and the transport proof with the server of the release, every
-  # night, on main.
+  # The fixtures and the transport proof with the server of the release, at
+  # night, on main, when the job `night` finds a reason to run.
   schedule:
-    - cron: 47 1 * * *
+    - cron: 47 5 * * *
+  # By hand, on main before a release, and on the branch of a change that only
+  # this run proves before its merge.
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
 jobs:
+  # A run of the night has something to prove when main moved since the night
+  # before: its last commit is less than thirty hours old, which leaves room
+  # for a run that starts late. With no such commit it runs once a week, on
+  # Monday, for what changes outside the repository. A run started by hand
+  # always runs.
+  night:
+    name: reason to run
+
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Decide
+        id: decide
+        run: |
+          run=true
+          if [ "${GITHUB_EVENT_NAME}" = schedule ]; then
+            age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+            day=$(date -u +%u)
+            if [ "${age}" -ge 108000 ] && [ "${day}" != 1 ]; then
+              run=false
+            fi
+            echo "The last commit of main is ${age} seconds old and the day of the week is ${day}: run=${run}"
+          fi
+          echo "run=${run}" >> "${GITHUB_OUTPUT}"
+
   test-e2e:
     name: e2e tests
+    needs: night
+    if: ${{ needs.night.outputs.run == 'true' }}
 
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
