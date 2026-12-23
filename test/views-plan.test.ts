@@ -44,6 +44,17 @@ describe("the parts of the views a run takes", () => {
     expect(asked).toEqual(["0a1b2c3d", "0a1b2c3d"]);
   });
 
+  it("refuses a base that is not the SHA of a commit, before git reads it", () => {
+    for (const base of ["--output=x", "-p", "main", "origin/main", "HEAD", "0a1b2c", "0a1b2c3d ", "0a1b2c3d\n", " "]) {
+      expect(() => planOf(definition, { event: "workflow_dispatch", run: "true", base }, nothingRead)).toThrow(
+        `The base is not a commit, 7 to 40 characters of its SHA: ${JSON.stringify(base)}`,
+      );
+    }
+    for (const base of ["0a1b2c3", "b67ec2d62ec2f92b305e8d66c2f1f4e531ba4173"]) {
+      expect(planOf(definition, { event: "workflow_dispatch", run: "true", base }, () => []).names).toEqual([]);
+    }
+  });
+
   it("runs no part on a night with nothing to prove, and says why", () => {
     expect(planOf(definition, { event: "schedule", run: "false", base: "" }, nothingRead)).toEqual({
       names: [],

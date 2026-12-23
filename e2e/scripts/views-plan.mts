@@ -68,7 +68,9 @@ export interface ViewsRun {
 }
 
 // The parts of a run and the line of the log that says why it takes them. The gate comes first: a run it stopped takes
-// no part. Without a base every part runs: git would read the range as HEAD...HEAD and list nothing.
+// no part. Without a base every part runs: git would read the range as HEAD...HEAD and list nothing. A base that is not
+// the SHA of a commit stops the plan: git takes one that starts with a dash as an option, lists nothing and does not
+// fail, and the check would pass with no part run.
 export function planOf(
   definition: ViewsParts,
   { event, run, base }: ViewsRun,
@@ -85,6 +87,9 @@ export function planOf(
     const names = partsToRun(definition, undefined);
 
     return { names, reason: `Every part, for a run of ${event || "no event"} with no base: ${names.join(", ")}` };
+  }
+  if (!/^[0-9a-f]{7,40}$/.test(base)) {
+    throw new Error(`The base is not a commit, 7 to 40 characters of its SHA: ${JSON.stringify(base)}`);
   }
   const changed = changedSince(base);
   const names = partsToRun(definition, changed);
