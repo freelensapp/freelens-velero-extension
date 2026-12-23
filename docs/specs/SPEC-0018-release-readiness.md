@@ -2633,12 +2633,11 @@ changes is the one at
 Decided by the lead maintainer on 2026-12-23:
 
 - On a pull request and on a push to main only short tests run: the unit tests and a
-  short test in Freelens, on a kind cluster with the definitions and the fixtures, or
-  with nothing of the operator, about ten minutes at most.
+  short test in Freelens, on a kind cluster with the definitions and the fixtures,
+  about ten minutes at most.
 - The suites that need the real operator, and the long sessions, run at night on
   main and when they are started by hand: before a release, and on the branch of an
-  update of the operator or of a component of the test environment before it is
-  merged.
+  update of the operator before it is merged.
 
 The reason is the hosted runners, which every repository of the organization shares,
 twenty jobs at a time. In December 2026 a run of the views held six of them for 108
@@ -2674,10 +2673,14 @@ Decided while implementing, on 2026-12-23:
   commit fails the plan.
 - The parts of the views run three at a time, so that a run holds three runners at
   most.
-- The long suites are due as well before the merge of a change that only they prove,
-  the views, the main process, the modules of common, the scripts of the environment
-  or a move of the validation target, on its branch or on a machine of a developer:
+- The long suites are due as well on the branch of an update of a component of the
+  test environment, the plugin, the object store or kind, and before the merge of a
+  change that only they prove, the views, the main process, the modules of common,
+  the scripts of the environment or a move of the validation target, on its branch
+  or on a machine of a developer:
   [TESTING.md](../development/TESTING.md#when-the-long-suites-run) says which and how.
+- The pre-review stays one of the six parts of the views and runs at night with the
+  others: it has no workflow of its own in this repository.
 - Any other change, an update of a library or of a tool among them, does not wait for
   the long suites: it meets them in the run of the night after its merge.
 - Before a release both are started on main with every part, before the pull request
