@@ -53,10 +53,11 @@ come with the first views of M1; Windows.
    `pnpm e2e:cluster:up` runs, then the dedicated cluster is ready with Velero and
    the storage, and `pnpm e2e:cluster:down` removes the cluster and the network the
    journal owns and nothing else.
-2. **P1, the hosted checks:** Given a runner of the workflow, when a pull request
-   changes the extension, then the workflow brings the environment up, runs the
-   fixtures and the transport proof, takes the environment down and uploads nothing
-   of the private state.
+2. **P1, the hosted checks:** Given a runner of the workflow, when the workflow runs
+   at night on main or is started by hand on a branch, as amended on 2026-12-23
+   ([the amendment](#2026-12-23-the-workflow-at-night-and-by-hand)), then it brings
+   the environment up, runs the fixtures and the transport proof, takes the
+   environment down and uploads nothing of the private state.
 3. **P1, a wrong target:** Given a kubeconfig, a node or a network that the journal
    does not own, when any command runs, then it stops before the first request to
    Kubernetes, on every platform.
@@ -143,7 +144,7 @@ for the rest.
 | ENV-08 | Unit, run | REQ-045 | The default kubeconfig has the same hash before and after; a change made between two runs does not stop the second |
 | ENV-09 | Unit, run | REQ-046 | The log holds no generated credential and no token after a full run; the workflow has no upload of the state directory |
 | ENV-10 | Unit | REQ-047 | A variable outside the allowlist does not reach a child process |
-| ENV-11 | Hosted run | REQ-048 | The workflow is green on a pull request and red when a check of the fixtures is made to fail |
+| ENV-11 | Hosted run | REQ-048 | The workflow is green on the branch it runs on and red when a check of the fixtures is made to fail |
 | ENV-12 | Configuration check | REQ-049 | The validator of Renovate accepts the configuration and its dry run lists the pins |
 
 ## Success Criteria
@@ -241,3 +242,18 @@ Deviations, each called out in the pull request:
   Every recorded output now passes through a filter that withholds the body of a
   Secret and the credentials of a kubeconfig, and the search that ends every command
   looks for the generated secrets in their encoded forms too.
+
+## Amendments
+
+### 2026-12-23: The Workflow At Night And By Hand
+
+Decided by the lead maintainer on 2026-12-23, with
+[the amendment of SPEC-0018](SPEC-0018-release-readiness.md#2026-12-23-the-long-suites-at-night-and-by-hand):
+the suites that need the real operator run at night on main and when they are
+started by hand, no longer on a pull request or a push to main. Scenario 2 and
+ENV-11 are restated in the places above. REQ-048 stands as written: the workflow
+runs the same fixtures and the same transport proof, and fails on any check that
+does not pass. The evidence of ENV-11 above, two pull requests of 2026-09-27, keeps
+its words.
+
+The rest of this spec is read with the amendment, and is not changed by it.

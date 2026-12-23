@@ -1,16 +1,21 @@
 name: Views tests
 
+# The hosted runners are shared by the repositories of the organization, and
+# the six parts of a run take about 108 minutes of them: no push and no pull
+# request starts it. When to start it by hand is in
+# docs/development/TESTING.md.
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - "*"
-  # Every part, every night, on main.
+  # Every part, at night, on main, when the plan finds a reason to run.
   schedule:
-    - cron: 17 1 * * *
-  workflow_dispatch: {}
+    - cron: 17 5 * * *
+  # By hand, on main before a release, and on the branch of a change that only
+  # these suites prove before its merge.
+  workflow_dispatch:
+    inputs:
+      base:
+        description: A commit, by its SHA. The run takes only the parts that the changes since it reach. Empty, every part.
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -22,10 +27,11 @@ env:
   freelens_ref: b9b53e16056578c5407312eba5823a089972f6d5
 
 jobs:
-  # The parts a run takes, by e2e/scripts/views-plan.mts and the rules of
-  # e2e/views-parts.json: every part on main, every night and on demand; on a
-  # pull request, the parts its changed files reach, every part for a file no
-  # rule knows, and none for documents and unit tests alone.
+  # The parts a run takes, by e2e/scripts/views-plan.mts: every part, at night
+  # and by hand; with a base, by the rules of e2e/views-parts.json, the parts
+  # that the files changed since that commit reach, every part for a file no
+  # rule knows, and none for documents and unit tests alone. A night with
+  # nothing to prove takes none.
   plan:
     name: parts of the views
 
@@ -41,6 +47,26 @@ jobs:
         with:
           fetch-depth: 0
 
+      # A run of the night has something to prove when main moved since the
+      # night before: its last commit is less than thirty hours old, which
+      # leaves room for a run that starts late. With no such commit it runs
+      # once a week, on Monday, for what changes outside the repository. A run
+      # started by hand always runs. The script is the one of e2e-tests.yaml,
+      # and a unit test holds the two equal.
+      - name: Decide
+        id: decide
+        run: |
+          run=true
+          if [ "${GITHUB_EVENT_NAME}" = schedule ]; then
+            age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+            day=$(date -u +%u)
+            if [ "${age}" -ge 108000 ] && [ "${day}" != 1 ]; then
+              run=false
+            fi
+            echo "The last commit of main is ${age} seconds old and the day of the week is ${day}: run=${run}"
+          fi
+          echo "run=${run}" >> "${GITHUB_OUTPUT}"
+
       - name: Setup node
         uses: actions/setup-node@v7
         with:
@@ -51,16 +77,16 @@ jobs:
         id: plan
         run: node e2e/scripts/views-plan.mts
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN: ${{ steps.decide.outputs.run }}
+          BASE_SHA: ${{ inputs.base }}
 
   # The views in Freelens built from source at the validation target, in parts
-  # side by side: each part is a job with an environment of its own, the test
-  # environment with its fixtures left in place or the CRDs of the release
-  # alone, and a run takes as long as its longest part instead of the sum of
-  # them. The application is built by the action the integration tests build
-  # it with, and cached by the same key. The parts are in
-  # e2e/views-parts.json, and a unit test checks that they name every suite of
-  # the views, the pre-review and FND-10, each in one part, and that a part
+  # side by side, three at a time: each part is a job with an environment of
+  # its own, the test environment with its fixtures left in place or the CRDs
+  # of the release alone. The application is built by the action the
+  # integration tests build it with, and cached by the same key. The parts are
+  # in e2e/views-parts.json, and a unit test checks that they name every suite
+  # of the views, the pre-review and FND-10, each in one part, and that a part
   # with no controller names only suites that read none.
   test-views:
     name: views in Freelens v2 (${{ matrix.part.name }})
@@ -70,6 +96,8 @@ jobs:
     strategy:
       # A part that fails does not stop the others: a run reports every suite.
       fail-fast: false
+      # A run holds three of the shared runners at most.
+      max-parallel: 3
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
 
@@ -252,7 +280,7 @@ jobs:
           echo "The plan: ${PLAN}; the parts of the views: ${PARTS:-none decided}, ${RESULT}"
           test "${PLAN}" = success
           if [ "${PARTS}" = "[]" ]; then
-            echo "No part of the views is needed for these changes."
+            echo "No part of the views is needed: the job of the plan says why."
             exit 0
           fi
           test "${RESULT}" = success

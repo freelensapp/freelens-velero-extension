@@ -3,12 +3,13 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Which parts of the views a run of .github/workflows/views-tests.yaml runs. On main, every night and on demand,
-// every part. On a pull request, the parts its changed files reach, by the rules of e2e/views-parts.json, in order:
-// a file of `everyPart` (the runner, the environment, the toolchain, the main process, this list) runs every part;
-// a file of `noPart` (documents, unit tests, other workflows, configuration of the linters) runs none; any other file
-// runs the parts whose `paths` it matches, and every part when it matches none, so that a file no rule knows is never
-// left without the suites that could see it.
+// Which parts of the views a run of .github/workflows/views-tests.yaml runs. At night, on main, and started by hand,
+// every part, and none on a night with nothing to prove. Started by hand with a base, a commit, the parts that the
+// files changed since that commit reach, by the rules of e2e/views-parts.json, in order: a file of `everyPart` (the
+// runner, the environment, the toolchain, the main process, this list) runs every part; a file of `noPart` (documents,
+// unit tests, other workflows, configuration of the linters) runs none; any other file runs the parts whose `paths` it
+// matches, and every part when it matches none, so that a file no rule knows is never left without the suites that
+// could see it.
 
 export interface ViewsPart {
   name: string;
@@ -31,8 +32,8 @@ export function readViewsParts(file: URL = VIEWS_PARTS_FILE): ViewsParts {
 
 const matches = (patterns: string[], file: string) => patterns.some((pattern) => new RegExp(pattern).test(file));
 
-// The names of the parts to run, in the order of the list: every part when `changed` is undefined (a run that is not
-// of a pull request), otherwise the parts the changed files reach.
+// The names of the parts to run, in the order of the list: every part when `changed` is undefined (a run with no
+// base), otherwise the parts the changed files reach.
 export function partsToRun(definition: ViewsParts, changed: string[] | undefined): string[] {
   const all = definition.parts.map((part) => part.name);
 
@@ -57,32 +58,67 @@ export function matrixOf(definition: ViewsParts, names: string[]) {
     .map(({ name, environment, suites }) => ({ name, environment, suites }));
 }
 
-// In the job: the event comes from GITHUB_EVENT_NAME and, for a pull request, the changed files from git, between the
-// base the workflow fetched and the head, a renamed file by its old path and its new one; the matrix goes to
-// GITHUB_OUTPUT as `parts`, with a line for the log.
+export interface ViewsRun {
+  // The event that started the run, for the log alone.
+  event: string;
+  // What the gate of the night answered, `false` on a night with nothing to prove.
+  run: string;
+  // The commit the changes are read from, empty for a run of every part.
+  base: string;
+}
+
+// The parts of a run and the line of the log that says why it takes them. The gate comes first: a run it stopped takes
+// no part. Without a base every part runs: git would read the range as HEAD...HEAD and list nothing. A base that is not
+// the SHA of a commit stops the plan: git takes one that starts with a dash as an option, lists nothing and does not
+// fail, and the check would pass with no part run.
+export function planOf(
+  definition: ViewsParts,
+  { event, run, base }: ViewsRun,
+  changedSince: (base: string) => string[],
+): { names: string[]; reason: string } {
+  if (run === "false") {
+    return {
+      names: [],
+      reason:
+        "No part: the last commit of main is thirty hours old or more, and with nothing new the night runs on Mondays alone",
+    };
+  }
+  if (base === "") {
+    const names = partsToRun(definition, undefined);
+
+    return { names, reason: `Every part, for a run of ${event || "no event"} with no base: ${names.join(", ")}` };
+  }
+  if (!/^[0-9a-f]{7,40}$/.test(base)) {
+    throw new Error(`The base is not a commit, 7 to 40 characters of its SHA: ${JSON.stringify(base)}`);
+  }
+  const changed = changedSince(base);
+  const names = partsToRun(definition, changed);
+
+  return {
+    names,
+    reason: `Files changed since ${base}: ${changed.length}, which reach ${names.length > 0 ? names.join(", ") : "no part"}`,
+  };
+}
+
+// In the job: the event comes from GITHUB_EVENT_NAME, the answer of the gate of the night from RUN and the base from
+// BASE_SHA, with the changed files from git, between the commit where HEAD left the base and HEAD, a renamed file by
+// its old path and its new one; the matrix goes to GITHUB_OUTPUT as `parts`, with a line for the log.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const definition = readViewsParts();
-  const event = process.env.GITHUB_EVENT_NAME ?? "";
-  const base = process.env.BASE_SHA ?? "";
-
-  // Without the base, git would read the range as HEAD...HEAD and list nothing, and no part would run.
-  if (event === "pull_request" && base === "") {
-    console.error("The plan of a pull request needs BASE_SHA, the commit of its base.");
-    process.exit(1);
-  }
-  const changed =
-    event === "pull_request"
-      ? execFileSync("git", ["diff", "--name-only", "--no-renames", `${base}...HEAD`], { encoding: "utf8" })
-          .split("\n")
-          .filter(Boolean)
-      : undefined;
-  const names = partsToRun(definition, changed);
+  const { names, reason } = planOf(
+    definition,
+    {
+      event: process.env.GITHUB_EVENT_NAME ?? "",
+      run: process.env.RUN ?? "",
+      base: process.env.BASE_SHA ?? "",
+    },
+    (base) =>
+      execFileSync("git", ["diff", "--name-only", "--no-renames", `${base}...HEAD`], { encoding: "utf8" })
+        .split("\n")
+        .filter(Boolean),
+  );
   const output = process.env.GITHUB_OUTPUT;
 
-  console.log(
-    changed === undefined
-      ? `Every part, for a run of ${event || "no event"}: ${names.join(", ")}`
-      : `${changed.length} changed files reach: ${names.length > 0 ? names.join(", ") : "no part"}`,
-  );
+  console.log(reason);
   if (output) appendFileSync(output, `parts=${JSON.stringify(matrixOf(definition, names))}\n`);
 }

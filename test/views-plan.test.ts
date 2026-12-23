@@ -1,15 +1,66 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { WITHOUT_A_CONTROLLER } from "../e2e/scripts/local-fixtures.mts";
-import { matrixOf, partsToRun, readViewsParts } from "../e2e/scripts/views-plan.mts";
+import { matrixOf, partsToRun, planOf, readViewsParts } from "../e2e/scripts/views-plan.mts";
 
 const definition = readViewsParts();
 const every = ["artifacts", "pre-review", "volumes-and-server", "static-views-1", "static-views-2", "actions"];
 const statics = ["static-views-1", "static-views-2"];
 
 describe("the parts of the views a run takes", () => {
-  it("runs every part on main, every night and on demand", () => {
+  const nothingRead = () => {
+    throw new Error("The changes are read only for a base");
+  };
+
+  it("runs every part at night and by hand with no base, and says so", () => {
     expect(partsToRun(definition, undefined)).toEqual(every);
+    for (const event of ["schedule", "workflow_dispatch"]) {
+      expect(planOf(definition, { event, run: "true", base: "" }, nothingRead)).toEqual({
+        names: every,
+        reason: `Every part, for a run of ${event} with no base: ${every.join(", ")}`,
+      });
+    }
+  });
+
+  it("runs by hand with a base the parts the files changed since that commit reach", () => {
+    const run = { event: "workflow_dispatch", run: "true", base: "0a1b2c3d" };
+    const asked: string[] = [];
+    const changed = (files: string[]) => (base: string) => {
+      asked.push(base);
+      return files;
+    };
+
+    expect(planOf(definition, run, changed(["README.md", "src/renderer/pages/overview-page.tsx"]))).toEqual({
+      names: statics,
+      reason: `Files changed since 0a1b2c3d: 2, which reach ${statics.join(", ")}`,
+    });
+    expect(planOf(definition, run, changed(["README.md"]))).toEqual({
+      names: [],
+      reason: "Files changed since 0a1b2c3d: 1, which reach no part",
+    });
+    expect(asked).toEqual(["0a1b2c3d", "0a1b2c3d"]);
+  });
+
+  it("refuses a base that is not the SHA of a commit, before git reads it", () => {
+    for (const base of ["--output=x", "-p", "main", "origin/main", "HEAD", "0a1b2c", "0a1b2c3d ", "0a1b2c3d\n", " "]) {
+      expect(() => planOf(definition, { event: "workflow_dispatch", run: "true", base }, nothingRead)).toThrow(
+        `The base is not a commit, 7 to 40 characters of its SHA: ${JSON.stringify(base)}`,
+      );
+    }
+    for (const base of ["0a1b2c3", "b67ec2d62ec2f92b305e8d66c2f1f4e531ba4173"]) {
+      expect(planOf(definition, { event: "workflow_dispatch", run: "true", base }, () => []).names).toEqual([]);
+    }
+  });
+
+  it("runs no part on a night with nothing to prove, and says why", () => {
+    expect(planOf(definition, { event: "schedule", run: "false", base: "" }, nothingRead)).toEqual({
+      names: [],
+      reason:
+        "No part: the last commit of main is thirty hours old or more, and with nothing new the night runs on Mondays alone",
+    });
   });
 
   it("runs every part for a change to the runner, the environment, the main process or the toolchain", () => {
@@ -245,7 +296,13 @@ describe("the parts of the views a run takes", () => {
     expect(workflow).toMatch(/\n {4}needs: plan\n {4}if: \$\{\{ needs\.plan\.outputs\.parts != '\[\]' \}\}\n/);
     expect(workflow).toMatch(/\n {8}part: \$\{\{ fromJSON\(needs\.plan\.outputs\.parts\) \}\}\n/);
     expect(workflow).toMatch(/\n {8}run: node e2e\/scripts\/views-plan\.mts\n/);
-    expect(workflow).toMatch(/\n {4}- cron: [0-9 *]+\n/);
+    // The answer of the gate of the night and the base of a run by hand, the two things the plan reads of the run.
+    expect(workflow).toMatch(
+      /\n {8}env:\n {10}RUN: \$\{\{ steps\.decide\.outputs\.run \}\}\n {10}BASE_SHA: \$\{\{ inputs\.base \}\}\n/,
+    );
+    expect(workflow).toMatch(/\n {4}inputs:\n {6}base:\n(?: {8}[^\n]*\n)* {8}required: false\n/);
+    // A run holds three of the shared runners at most.
+    expect(workflow).toMatch(/\n {6}max-parallel: 3\n/);
     expect(workflow).toMatch(/\n {4}needs: \[plan, test-views\]\n {4}if: \$\{\{ always\(\) \}\}\n/);
     expect(workflow).toMatch(
       /\n {10}PLAN: \$\{\{ needs\.plan\.result \}\}\n {10}PARTS: \$\{\{ needs\.plan\.outputs\.parts \}\}\n {10}RESULT: \$\{\{ needs\.test-views\.result \}\}\n/,
@@ -253,26 +310,80 @@ describe("the parts of the views a run takes", () => {
   });
 });
 
-describe("the end to end tests a pull request runs", () => {
-  it("runs them for every change but the renderer, the suites of the views, the documents, the unit tests and the linters, and every night", () => {
-    const workflow = readFileSync(new URL("../.github/workflows/e2e-tests.yaml", import.meta.url), "utf8");
-    const block = workflow.slice(workflow.indexOf("\n    paths:\n"), workflow.indexOf("\n  schedule:\n"));
-    const paths = [...block.matchAll(/^ {6}- "?([^"\n]+)"?$/gm)].map((match) => match[1]);
+// The workflows of the long suites, which run at night on main and by hand, each with the job that holds the gate.
+const ofTheNight = ["e2e-tests.yaml", "views-tests.yaml"].map((name) => {
+  const workflow = readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), "utf8");
+  const gate = /\n {8}id: decide\n {8}run: \|\n((?: {10}[^\n]*\n)+)/.exec(workflow)?.[1].replace(/^ {10}/gm, "") ?? "";
 
-    expect(paths[0]).toBe("**");
-    for (const excluded of [
-      "!src/renderer/**",
-      "!e2e/__tests__/**",
-      "!docs/**",
-      "!**/*.md",
-      "!**/*.test.ts",
-      "!.github/**",
-    ]) {
-      expect(paths).toContain(excluded);
+  return { name, workflow, gate };
+});
+
+describe("the runs of the night and by hand", () => {
+  it("starts the long suites at night and by hand, never for a push or a pull request", () => {
+    for (const { name, workflow } of ofTheNight) {
+      const on = workflow.slice(workflow.indexOf("\non:\n") + 1, workflow.indexOf("\npermissions:\n") + 1);
+      const events = [...on.matchAll(/^ {2}([a-z_]+):/gm)].map((match) => match[1]);
+
+      expect([name, events]).toEqual([name, ["schedule", "workflow_dispatch"]]);
     }
-    // Later patterns win: the workflow itself is named again after the workflows are left out.
-    expect(paths.indexOf(".github/workflows/e2e-tests.yaml")).toBeGreaterThan(paths.indexOf("!.github/**"));
-    expect(paths.filter((path) => path.startsWith("!src/") && path !== "!src/renderer/**")).toEqual([]);
-    expect(workflow).toMatch(/\n {2}schedule:\n {4}- cron: [0-9 *]+\n/);
+  });
+
+  it("runs the night when main moved in the last thirty hours, on Mondays whatever happened, and always by hand", () => {
+    const directory = mkdtempSync(join(tmpdir(), "views-plan-"));
+    const now = 1_800_000_000;
+
+    try {
+      // The clock and the last commit the gate reads, in place of the ones of the machine: functions of its shell, so
+      // that a case starts one process.
+      const script = [
+        'date() { if [ "$1" = "-u" ]; then echo "$DAY"; else echo "$NOW"; fi; }',
+        'git() { echo "$COMMITTED"; }',
+        ofTheNight[0].gate,
+      ].join("\n");
+
+      expect(ofTheNight[0].gate).toBe(ofTheNight[1].gate);
+      for (const [event, age, day, run] of [
+        ["schedule", 0, 3, "true"],
+        ["schedule", 107_999, 3, "true"],
+        ["schedule", 108_000, 3, "false"],
+        ["schedule", 108_000, 7, "false"],
+        ["schedule", 108_000, 1, "true"],
+        ["workflow_dispatch", 9_000_000, 3, "true"],
+      ] as const) {
+        const output = join(directory, "output");
+
+        writeFileSync(output, "");
+        const result = spawnSync("/bin/bash", ["-e", "-c", script], {
+          env: {
+            GITHUB_EVENT_NAME: event,
+            GITHUB_OUTPUT: output,
+            NOW: `${now}`,
+            COMMITTED: `${now - age}`,
+            DAY: `${day}`,
+          },
+          encoding: "utf8",
+          timeout: 10_000,
+        });
+
+        expect([event, age, day, result.status, readFileSync(output, "utf8")]).toEqual([
+          event,
+          age,
+          day,
+          0,
+          `run=${run}\n`,
+        ]);
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("holds the end to end tests to the gate of the night", () => {
+    const { workflow } = ofTheNight[0];
+
+    expect(workflow).toMatch(/\n {4}outputs:\n {6}run: \$\{\{ steps\.decide\.outputs\.run \}\}\n/);
+    expect(workflow).toMatch(
+      /\n {4}name: e2e tests\n {4}needs: night\n {4}if: \$\{\{ needs\.night\.outputs\.run == 'true' \}\}\n/,
+    );
   });
 });
