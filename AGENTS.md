@@ -933,9 +933,13 @@ file is saved. What the package bundles is in
 
 ## Workflows
 
-The hosted checks run on main and on every pull request, on synthetic data only;
-the views and the end to end tests also every night, and on a pull request only
-for the changes that reach them:
+The hosted checks run on main and on every pull request, on synthetic data only.
+The two long ones, the views and the end to end tests, run at night on main and
+when they are started by hand, and never for a push or a pull request: the hosted
+runners are shared by the repositories of the organization. Start them by hand
+before a release, before the merge of an update of the test environment and before
+the merge of a change that only they prove, as
+[TESTING.md](docs/development/TESTING.md#when-the-long-suites-run) says:
 
 - `check.yaml`: the build, the type check of the nine programs, lint and Knip.
 - `trunk-check.yaml`: Trunk on every file.
@@ -946,8 +950,8 @@ for the changes that reach them:
   disposable kind cluster with the CRDs of the release alone that
   `pnpm e2e:cluster:up:definitions` makes, taken down whatever happens.
   Freelens is built through `.github/actions/build-freelens`, the composite
-  action it shares with `views-tests.yaml`; a change of that action runs every
-  part of the views.
+  action it shares with `views-tests.yaml`; by the rules of the parts a change of
+  that action reaches every part of the views.
 - `views-tests.yaml`: every suite of the views, the pre-review and FND-10, in six
   parts side by side, each a job with an environment of its own and one run of the
   runner of `pnpm e2e:views`, in Freelens built at the same commit: three on the
@@ -958,15 +962,16 @@ for the changes that reach them:
   environment; and three on the CRDs of the release alone with the static fixtures
   and the counterparts of what the controllers leave in the installation, for the
   twelve other suites, the one of the actions among them, and FND-10. A first job
-  decides the parts by the rules of `e2e/views-parts.json`: every part on main, every night and on demand; on a pull
-  request, the parts its changed files reach, every part for a file no rule knows
-  and none for documents and unit tests alone. The job `views in Freelens v2`
-  passes when the parts it chose passed, or when it chose none, and unit tests
-  check the rules and that the parts name every suite once.
+  decides the parts, of which three run at a time: every part, or none on a night
+  with nothing to prove; and, for a run started by hand with a `base`, a commit, the
+  parts that the files changed since it reach by the rules of `e2e/views-parts.json`,
+  every part for a file no rule knows and none for documents and unit tests alone.
+  The job `views in Freelens v2` passes when the parts it chose passed, or when it
+  chose none, and unit tests check the rules and that the parts name every suite once.
 - `e2e-tests.yaml`: the environment brought up, the fixtures and the transport
-  proof, and the environment taken down; on main, every night, and on a pull
-  request that changes something besides the renderer, the suites of the views,
-  the documents, the unit tests and the configuration of the linters.
+  proof, and the environment taken down. At night a first job decides whether there
+  is something to prove, as the first job of the views does: a commit of main of the
+  last thirty hours, or a Monday.
 - `osv-scanner.yaml`, and `mise-lock-check.yaml` for a pull request that changes
   `.nvmrc`, `mise.toml` or `mise.lock`.
 
@@ -1054,7 +1059,8 @@ Code shared between both processes goes to `src/common/`.
 2. **Test changes** before committing
 3. **Run validation before committing:** `pnpm lint:fix && pnpm type:check && pnpm test:unit`
 4. **For Markdown and YAML:** run `pnpm trunk:fix`
-5. **Move the target with each release of Freelens**, in the pull request of Renovate that brings it, and read the main branch of the host before a slice and a merge only while a change of the extension API is coming: see the host drift watch in `docs/development/PROCESS.md`
+5. **Before a merge or a release, start the long suites by hand when they are due**: no pull request runs the views or the end to end tests, see [when the long suites run](docs/development/TESTING.md#when-the-long-suites-run)
+6. **Move the target with each release of Freelens**, in the pull request of Renovate that brings it, and read the main branch of the host before a slice and a merge only while a change of the extension API is coming: see the host drift watch in `docs/development/PROCESS.md`
 
 ## GitHub Actions (Claude Code Action) Rules
 

@@ -123,10 +123,10 @@ strict peer dependencies, so that a library shared with the host outside the pee
 range of the SDK fails the install.
 
 The hosted checks are the ones of the other extensions of the organization, on
-every pull request and on main, the end-to-end tests and the tests of the views
-also every night and, on a pull request, only for the changes that reach them: the
-build, the type check, lint and Knip; Trunk;
-the unit tests; the integration tests, FND-10 and a session for each of the ten
+every pull request and on main, but the end-to-end tests and the tests of the
+views, which run at night on main and when they are started by hand
+([when the long suites run](TESTING.md#when-the-long-suites-run)): the build, the
+type check, lint and Knip; Trunk; the unit tests; the integration tests, FND-10 and a session for each of the ten
 kinds of the template's integration test, which install the packed build in a
 Freelens built from source at the commit of the validation target, on a disposable
 kind cluster of the scripts of this repository; the end-to-end tests, which bring

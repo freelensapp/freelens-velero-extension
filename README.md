@@ -640,8 +640,8 @@ with Velero, its AWS plugin and SeaweedFS as the S3 backend, every image an
 official release pinned by digest. They run real backups and restores of
 synthetic data and fetch their logs and results through the code of the main
 process. They run on Linux and on macOS with Docker Desktop, x64 and ARM64,
-and on the hosted runner on main, every night and for every pull request that
-changes what they run.
+and on the hosted runner at night on main and when they are started by hand,
+before a release and before the merge of a change that only they prove.
 
 ```sh
 pnpm e2e:cluster:up     # the cluster with Velero and the storage
@@ -675,7 +675,9 @@ pnpm e2e:integration    # the integration test, a session for each of the ten ki
 They start the Freelens that `FREELENS_APP` names: on a machine of a
 developer, the package of the validation target, its download checked against
 the checksum the release publishes; in CI, Freelens built from source at that
-commit. See [TESTING.md](docs/development/TESTING.md#suites-of-the-views).
+commit. In CI the integration test runs on every pull request, and the suites of
+the views and the pre-review at night on main and when they are started by hand.
+See [TESTING.md](docs/development/TESTING.md#when-the-long-suites-run).
 
 No cloud account and no personal credential is needed. Every write of
 development and tests goes to that disposable cluster, never to another one.

@@ -85,7 +85,7 @@ artifact formats.
 The integration test, FND-10 and a session for each of the ten kinds,
 installs the packed build in a Freelens built from source at the commit of the
 validation target, on every pull request and on main; the suites of the views
-run in the same build.
+run in the same build, at night on main and when they are started by hand.
 
 ### M1 - Discovery and Backups (read-only)
 
