@@ -97,12 +97,53 @@ minutes in all.
 | `views-tests.yaml`, Views tests | The [views](#suites-of-the-views) in Freelens, both themes and the keyboard of the pre-review, what a server makes | 05:17, every part | Every part, or with `base` the parts the changes since that commit reach |
 | `e2e-tests.yaml`, E2E tests | The [environment](#end-to-end-tests) with the server of the release, its backups and restores, the transport and each action end to end | 05:47 | The whole of it |
 
-A run of the night first decides whether it has something to prove: it runs when the
-last commit of main is less than thirty hours old, which is a day with room for a
-run that starts late, and on Mondays whatever happened, for what changes outside the
-repository. On any other night the end-to-end job is skipped, and the plan of the
-views takes no part, says why in its log and lets the check `views in Freelens v2`
-pass.
+A run of the schedule first decides whether it has something to prove, by the commit
+and not by the clock. The schedule of each workflow has two entries at the hour of
+the table, one for Monday and one for every other day. A run that the entry of Monday
+started always runs the suite, for what changes outside the repository. A run that
+the other entry started skips it only when the run of the schedule of the same
+workflow just before it on the same commit, the one with the highest id below its
+own, has ended in success, which the first job asks the Actions API of GitHub. In
+every other case it runs the suite: with no earlier run, when the one before it
+failed, was cancelled, timed out or ended in any other way, when it is still going or
+waiting, and when the request to the API fails. A request that does not return is
+stopped with the first job at its limit, 5 minutes: the suite does not run in that
+run, which does not end in success, so the next run of the schedule tries again. A
+run that has nothing to prove is short and green: the end-to-end job is skipped, and
+the plan of the views takes no part, says why in its log and lets the check
+`views in Freelens v2` pass.
+
+GitHub starts a scheduled run later than its entry, by hours on some days, so the
+hour of an entry is when a run is due and not when it starts. The first job
+therefore reads no clock and asks what was tried:
+
+- A commit of main is tried by the first run of the schedule that sees it, whenever
+  that run starts.
+- After a run of the schedule that did not succeed, the next one runs the suite
+  again, and so on until one succeeds or main moves. This holds after a run of the
+  entry of Monday too: when it fails on a commit that had passed, the run of the
+  next day tries again.
+- After a success the runs of the other entry skip the suite until main moves, and
+  the entry of Monday still runs it.
+- A run that skipped the suite ends in success: it skipped because the run just
+  before it had ended in success. So, as long as nobody starts an old run again, a
+  row of successes starts with a run that ran the suite.
+- A run that is still going, or waiting for a runner, has not succeeded: a run of
+  the schedule that starts in the meantime runs the suite. Two runs that overlap on
+  a new commit both run it. The list of runs the API gives can lack a run created in
+  the last few seconds, so a run may not see one created a few seconds before it.
+- A run reads only the runs before it, the ones with an id below its id, so a run
+  that is started again does not read the runs that came after it. It reads them as
+  they are when it asks: a run that was started again counts as still going while
+  its new try is going, and then with the result of that try. Start again the last
+  run of the schedule, not an older one: a run reads only the run just before it. A
+  run that skipped the suite decides again when it is started again, and skips again
+  while the run just before it still shows a success: to run the suite, start the
+  workflow by hand.
+- Only runs of the schedule are read, so a run started by hand is not counted either
+  way. A commit that passed only by hand is still tried by the next run of the
+  schedule, and after a failed run of the schedule a run by hand that passes does
+  not stop the next run of the schedule from trying again.
 
 Start them by hand:
 
@@ -718,7 +759,8 @@ installation, writing once a minute the two times the server writes. A first job
 decides which parts a run takes, by
 [`views-plan.mts`](../../e2e/scripts/views-plan.mts) and the rules of
 [`views-parts.json`](../../e2e/views-parts.json): every part at night and by hand,
-none on a night with nothing to prove, and, for a run started by hand with a `base`,
+none in a run of the schedule that has nothing to prove, and, for a run started by
+hand with a `base`,
 the parts that the files changed since that commit reach
 ([when the long suites run](#when-the-long-suites-run)). A change to
 the runner, the environment, the build of Freelens, the main process, the

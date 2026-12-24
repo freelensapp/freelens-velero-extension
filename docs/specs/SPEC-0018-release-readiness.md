@@ -2657,14 +2657,43 @@ Decided while implementing, on 2026-12-23:
   change. Every suite of the views is a long one: the three parts that need the
   server of the release, and with them, in the same workflow, the three on the
   definitions alone, which take 8 to 17 minutes each.
-- The hours, 05:17 UTC for the views and 05:47 for the end to end tests, are among
-  the quiet ones of the organization.
-- A run of the night runs when the last commit of main is less than thirty hours old,
-  a day with room for a run that starts late, and on Mondays whatever happened, for
-  what changes outside the repository. On any other night the job of the end to end
-  tests is skipped, and the plan of the views takes no part and lets the check
+- The hours of the entries of the schedule, 05:17 UTC for the views and 05:47 for the
+  end to end tests, are among the quiet ones of the organization. GitHub starts a
+  scheduled run later than its entry, by hours on some days, so the hour of an entry
+  is when a run is due and not when it starts.
+- A run of the schedule decides by the commit, not by the clock. The schedule of each
+  workflow has two entries at the same hour and minute, one for Monday and one for
+  every other day. A run that the entry of Monday started always runs the suite, for
+  what changes outside the repository. A run that the other entry started skips it
+  only when the run of the schedule of the same workflow just before it on the same
+  commit, the one with the highest id below its own, has ended in success, which the
+  gate asks the Actions API of GitHub. In every other case it runs the suite: with no
+  earlier run, when the one before it failed, was cancelled, timed out or ended in
+  any other way, when it is still going or waiting, and when the request to the API
+  fails. In a run that has nothing to prove the job of the end to end tests is
+  skipped, and the plan of the views takes no part and lets the check
   `views in Freelens v2` pass. The gate is one script, the same in both workflows,
-  which a unit test runs on both sides of its bounds.
+  which unit tests run with a `gh` of their own in the place of the real one.
+- By that rule a commit of main is tried by the first run of the schedule that sees
+  it, whenever that run starts. After a run of the schedule that did not succeed, one
+  of the entry of Monday too, the next one runs the suite again, and so on until one
+  succeeds or main moves. After a success the runs of the other entry skip the suite
+  until main moves, and the entry of Monday still runs it. A run that skipped the
+  suite ends in success: it skipped because the run just before it had ended in
+  success. So, as long as nobody starts an old run again, a row of successes starts
+  with a run that ran the suite. A run that is still going, or waiting for a runner,
+  has not succeeded: a run of the schedule that starts in the meantime runs the
+  suite, and two runs that overlap on a new commit both run it. The list of runs the
+  API gives can lack a run created in the last few seconds, so a run may not see one
+  created a few seconds before it. A run reads only the runs before it, the ones with
+  an id below its id, so a run that is started again does not read the runs that came
+  after it. Start again the last run of the schedule, not an older one: a run reads
+  only the run just before it. A run that skipped the suite decides again when it is
+  started again, and skips again while the run just before it still shows a success:
+  to run the suite, start the workflow by hand. Only runs of the schedule are read,
+  so a run started by hand is not counted either way: a commit that passed only by
+  hand is still tried by the next run of the schedule, and after a failed run of the
+  schedule a run by hand that passes does not stop the next one from trying again.
 - Neither workflow keeps a push or a pull request as a trigger, not even for its own
   file: the updates of the actions change those files, and would start the suite.
 - A run of the views started by hand takes every part or, with the input `base`, a

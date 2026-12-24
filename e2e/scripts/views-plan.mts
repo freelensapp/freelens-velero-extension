@@ -4,10 +4,11 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Which parts of the views a run of .github/workflows/views-tests.yaml runs. At night, on main, and started by hand,
-// every part, and none on a night with nothing to prove. Started by hand with a base, a commit, the parts that the
-// files changed since that commit reach, by the rules of e2e/views-parts.json, in order: a file of `everyPart` (the
-// runner, the environment, the toolchain, the main process, this list) runs every part; a file of `noPart` (documents,
-// unit tests, other workflows, configuration of the linters) runs none; any other file runs the parts whose `paths` it
+// every part, and none in a run of the schedule that the gate of the workflow stops, because the run of the schedule
+// just before it on the same commit ended in success. Started by hand with a base, a commit, the parts that the files
+// changed since that commit reach, by the rules of e2e/views-parts.json, in order: a file of `everyPart` (the runner,
+// the environment, the toolchain, the main process, this list) runs every part; a file of `noPart` (documents, unit
+// tests, other workflows, configuration of the linters) runs none; any other file runs the parts whose `paths` it
 // matches, and every part when it matches none, so that a file no rule knows is never left without the suites that
 // could see it.
 
@@ -61,7 +62,7 @@ export function matrixOf(definition: ViewsParts, names: string[]) {
 export interface ViewsRun {
   // The event that started the run, for the log alone.
   event: string;
-  // What the gate of the night answered, `false` on a night with nothing to prove.
+  // What the gate of the night answered, `false` in a run of the schedule that has nothing to prove.
   run: string;
   // The commit the changes are read from, empty for a run of every part.
   base: string;
@@ -80,7 +81,7 @@ export function planOf(
     return {
       names: [],
       reason:
-        "No part: the last commit of main is thirty hours old or more, and with nothing new the night runs on Mondays alone",
+        "No part: the run of the schedule just before this one on the same commit ended in success, and every part runs again when main moves and in the run of the entry of Monday",
     };
   }
   if (base === "") {
