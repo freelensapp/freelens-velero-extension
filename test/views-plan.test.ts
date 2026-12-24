@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { WITHOUT_A_CONTROLLER } from "../e2e/scripts/local-fixtures.mts";
 import { matrixOf, partsToRun, planOf, readViewsParts } from "../e2e/scripts/views-plan.mts";
@@ -14,6 +15,9 @@ describe("the parts of the views a run takes", () => {
   const nothingRead = () => {
     throw new Error("The changes are read only for a base");
   };
+  // What the plan says of a run of the schedule that the gate stopped.
+  const stopped =
+    "No part: the run of the schedule just before this one on the same commit ended in success, and every part runs again when main moves and in the run of the entry of Monday";
 
   it("runs every part at night and by hand with no base, and says so", () => {
     expect(partsToRun(definition, undefined)).toEqual(every);
@@ -55,13 +59,43 @@ describe("the parts of the views a run takes", () => {
     }
   });
 
-  it("runs no part on a night with nothing to prove, and says why", () => {
+  it("runs no part in a run of the schedule that the gate stopped, and says why", () => {
     expect(planOf(definition, { event: "schedule", run: "false", base: "" }, nothingRead)).toEqual({
       names: [],
-      reason:
-        "No part: the last commit of main is thirty hours old or more, and with nothing new the night runs on Mondays alone",
+      reason: stopped,
     });
   });
+
+  it("reads the answer of the gate from RUN, as its step gives it, and writes the parts where the jobs that follow read them", () => {
+    // The script as the step runs it, once for each answer of the gate: no test of `planOf` sees which variable the
+    // script reads the answer from, and a script that read another would take every part in a run the gate stopped.
+    const script = fileURLToPath(new URL("../e2e/scripts/views-plan.mts", import.meta.url));
+    const directory = mkdtempSync(join(tmpdir(), "views-plan-"));
+
+    try {
+      const planned = (run: string) => {
+        const output = join(directory, `output-${run}`);
+
+        writeFileSync(output, "");
+        const result = spawnSync(process.execPath, [script], {
+          env: { GITHUB_EVENT_NAME: "schedule", GITHUB_OUTPUT: output, RUN: run, BASE_SHA: "" },
+          encoding: "utf8",
+          timeout: 10_000,
+        });
+
+        return { status: result.status, log: result.stdout, output: readFileSync(output, "utf8") };
+      };
+
+      expect(planned("false")).toEqual({ status: 0, log: `${stopped}\n`, output: "parts=[]\n" });
+      expect(planned("true")).toEqual({
+        status: 0,
+        log: `Every part, for a run of schedule with no base: ${every.join(", ")}\n`,
+        output: `parts=${JSON.stringify(matrixOf(definition, every))}\n`,
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }, 30_000);
 
   it("runs every part for a change to the runner, the environment, the main process or the toolchain", () => {
     for (const file of [
@@ -295,10 +329,16 @@ describe("the parts of the views a run takes", () => {
 
     expect(workflow).toMatch(/\n {4}needs: plan\n {4}if: \$\{\{ needs\.plan\.outputs\.parts != '\[\]' \}\}\n/);
     expect(workflow).toMatch(/\n {8}part: \$\{\{ fromJSON\(needs\.plan\.outputs\.parts\) \}\}\n/);
-    expect(workflow).toMatch(/\n {8}run: node e2e\/scripts\/views-plan\.mts\n/);
-    // The answer of the gate of the night and the base of a run by hand, the two things the plan reads of the run.
+    // The parts those two read are the ones of the step that decides them, in the job of the plan.
     expect(workflow).toMatch(
-      /\n {8}env:\n {10}RUN: \$\{\{ steps\.decide\.outputs\.run \}\}\n {10}BASE_SHA: \$\{\{ inputs\.base \}\}\n/,
+      /\n {2}plan:\n(?:(?: {4}[^\n]*)?\n)*? {4}outputs:\n {6}parts: \$\{\{ steps\.plan\.outputs\.parts \}\}\n/,
+    );
+    // That step runs in every run: skipped, it would give no parts at all, which is not the `[]` of a run that needs
+    // none. It is the last step of its job, the job that holds the gate. So it is held from its name to the end of that
+    // job, past an empty line too, with no `if:` among its lines. What it is given is the answer of the gate of the
+    // night and the base of a run by hand, the two things the plan reads of the run.
+    expect(ofTheNight[1].job).toMatch(
+      /\n {6}- name: Decide the parts\n {8}id: plan\n {8}run: node e2e\/scripts\/views-plan\.mts\n {8}env:\n {10}RUN: \$\{\{ steps\.decide\.outputs\.run \}\}\n {10}BASE_SHA: \$\{\{ inputs\.base \}\}\n+$/,
     );
     expect(workflow).toMatch(/\n {4}inputs:\n {6}base:\n(?: {8}[^\n]*\n)* {8}required: false\n/);
     // A run holds three of the shared runners at most.
@@ -310,71 +350,313 @@ describe("the parts of the views a run takes", () => {
   });
 });
 
-// The workflows of the long suites, which run at night on main and by hand, each with the job that holds the gate.
+// The workflows of the long suites, which run at night on main and by hand. For each: what starts it, the entries of
+// its schedule, the job that holds the gate and the script of the gate as its step runs it. The job is held whole,
+// from the line of its id to its last line. The lines of the step after the script, which are what the step gives the
+// script, are held too, every one of them, past an empty line as well.
 const ofTheNight = ["e2e-tests.yaml", "views-tests.yaml"].map((name) => {
   const workflow = readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), "utf8");
-  const gate = /\n {8}id: decide\n {8}run: \|\n((?: {10}[^\n]*\n)+)/.exec(workflow)?.[1].replace(/^ {10}/gm, "") ?? "";
+  const on = workflow.slice(workflow.indexOf("\non:\n") + 1, workflow.indexOf("\npermissions:\n") + 1);
+  const entries = [...on.matchAll(/^ {4}- cron: (.*)$/gm)].map((match) => match[1]);
+  const jobs = workflow.slice(workflow.indexOf("\njobs:\n") + 1).match(/^ {2}[\w-]+:\n(?:(?: {4}[^\n]*)?\n)+/gm) ?? [];
+  const job = jobs.find((text) => /\n {8}id: decide\n/.test(text)) ?? "";
+  const step = /\n {8}id: decide\n {8}run: \|\n((?: {10}[^\n]*\n)+)((?:\n* {8}[^\n]*\n)*)/.exec(workflow);
+  const gate = step?.[1].replace(/^ {10}/gm, "") ?? "";
+  const given = step?.[2] ?? "";
 
-  return { name, workflow, gate };
+  return { name, workflow, on, entries, job, gate, given };
 });
 
 describe("the runs of the night and by hand", () => {
+  // A run as the gate reads it: the repository, the commit and the id of the run, the same in every case.
+  const repository = "synthetic-owner/synthetic-extension";
+  const commit = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
+  const id = "30000000001";
+
+  // The gate of a workflow, run once as its step runs it, under `bash -e`, with a `gh` of the test in the place of the
+  // real one: a function of the shell of the gate, so that a case starts one process and asks GitHub nothing. That
+  // `gh` writes its arguments, one on a line, prints what the case has it answer, which from the real one is the word
+  // the filter of the gate gives for the run just before this one (how it ended, its status while it has not ended,
+  // `none` with no such run), and ends with the status of the case. A case reads the status of the shell, the answer
+  // of the gate, its log, what the shell wrote of an error and what `gh` was asked.
+  function decide(
+    { name, gate }: { name: string; gate: string },
+    { event, schedule, answer, status }: { event: string; schedule: string; answer: string; status: number },
+  ) {
+    const directory = mkdtempSync(join(tmpdir(), "views-plan-"));
+
+    try {
+      const output = join(directory, "output");
+      const asked = join(directory, "asked");
+      const gh = 'gh() { printf "%s\\n" "$@" >> "$ASKED"; printf "%s" "$ANSWER"; return "$STATUS"; }';
+
+      writeFileSync(output, "");
+      writeFileSync(asked, "");
+      const result = spawnSync("/bin/bash", ["-e", "-c", [gh, gate].join("\n")], {
+        env: {
+          GITHUB_EVENT_NAME: event,
+          GITHUB_OUTPUT: output,
+          GITHUB_REPOSITORY: repository,
+          GITHUB_WORKFLOW_REF: `${repository}/.github/workflows/${name}@refs/heads/main`,
+          GITHUB_SHA: commit,
+          GITHUB_RUN_ID: id,
+          SCHEDULE: schedule,
+          ASKED: asked,
+          ANSWER: answer,
+          STATUS: `${status}`,
+        },
+        encoding: "utf8",
+        timeout: 10_000,
+      });
+
+      return {
+        status: result.status,
+        output: readFileSync(output, "utf8"),
+        log: result.stdout,
+        errors: result.stderr,
+        asked: readFileSync(asked, "utf8").split("\n").slice(0, -1),
+      };
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+
   it("starts the long suites at night and by hand, never for a push or a pull request", () => {
-    for (const { name, workflow } of ofTheNight) {
-      const on = workflow.slice(workflow.indexOf("\non:\n") + 1, workflow.indexOf("\npermissions:\n") + 1);
+    for (const { name, on } of ofTheNight) {
       const events = [...on.matchAll(/^ {2}([a-z_]+):/gm)].map((match) => match[1]);
 
       expect([name, events]).toEqual([name, ["schedule", "workflow_dispatch"]]);
     }
   });
 
-  it("runs the night when main moved in the last thirty hours, on Mondays whatever happened, and always by hand", () => {
-    const directory = mkdtempSync(join(tmpdir(), "views-plan-"));
-    const now = 1_800_000_000;
+  it("is due at night by two entries at the same hour and minute, one for every day but Monday and one for Monday", () => {
+    expect(ofTheNight.map(({ name, entries }) => [name, entries])).toEqual([
+      ["e2e-tests.yaml", ["47 5 * * 0,2-6", "47 5 * * 1"]],
+      ["views-tests.yaml", ["17 5 * * 0,2-6", "17 5 * * 1"]],
+    ]);
+  });
 
-    try {
-      // The clock and the last commit the gate reads, in place of the ones of the machine: functions of its shell, so
-      // that a case starts one process.
-      const script = [
-        'date() { if [ "$1" = "-u" ]; then echo "$DAY"; else echo "$NOW"; fi; }',
-        'git() { echo "$COMMITTED"; }',
-        ofTheNight[0].gate,
-      ].join("\n");
+  it("holds one gate, the same script in the two workflows, and no other workflow has one", () => {
+    const withAGate = readdirSync(new URL("../.github/workflows", import.meta.url))
+      .filter((name) =>
+        readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), "utf8").includes("id: decide"),
+      )
+      .sort();
 
-      expect(ofTheNight[0].gate).toBe(ofTheNight[1].gate);
-      for (const [event, age, day, run] of [
-        ["schedule", 0, 3, "true"],
-        ["schedule", 107_999, 3, "true"],
-        ["schedule", 108_000, 3, "false"],
-        ["schedule", 108_000, 7, "false"],
-        ["schedule", 108_000, 1, "true"],
-        ["workflow_dispatch", 9_000_000, 3, "true"],
+    expect(withAGate).toEqual(ofTheNight.map(({ name }) => name));
+    // A run runs unless the gate finds that it has nothing to prove.
+    expect(ofTheNight[0].gate).toMatch(/^run=true\n/);
+    expect(ofTheNight[1].gate).toBe(ofTheNight[0].gate);
+  });
+
+  it("reads no clock and nothing of git: the script of the gate names neither date nor git", () => {
+    // The gate decides by the runs GitHub lists. A gate that called `date` or `git` would decide by the day of the week
+    // or by the age of the last commit too, and the cases that run it could miss that: they give it a `gh` of their
+    // own, and the `date` and the `git` it would find are the ones of the machine.
+    for (const { name, gate } of ofTheNight) {
+      expect([name, gate]).toEqual([name, expect.not.stringMatching(/\b(?:date|git)\b/)]);
+    }
+  });
+
+  it("gives the gate the token that reads the runs and the entry that started the run, and its job the permission to read the runs", () => {
+    for (const { name, given } of ofTheNight) {
+      expect([name, given]).toEqual([
+        name,
+        expect.stringMatching(
+          /^ {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {10}SCHEDULE: \$\{\{ github\.event\.schedule \}\}\n$/,
+        ),
+      ]);
+    }
+    // The permissions of a job replace the ones of the workflow: the job that checks the repository out, for the plan
+    // of the views, keeps the read of its contents, and the one that only asks GitHub has no other.
+    expect(
+      ofTheNight.map(({ name, job }) => [
+        name,
+        /\n {8}uses: actions\/checkout@/.test(job),
+        /\n {4}permissions:\n((?: {6}[^\n]*\n)+)/.exec(job)?.[1],
+      ]),
+    ).toEqual([
+      ["e2e-tests.yaml", false, "      actions: read\n"],
+      ["views-tests.yaml", true, "      contents: read\n      actions: read\n"],
+    ]);
+  });
+
+  it("decides in every run: neither the step of the gate nor its job has a condition, and a job of the gate that fails fails the run", () => {
+    // A step that is skipped gives no answer: the end to end tests, which run on `true`, would be skipped in a green
+    // run, and the plan of the views, which stops on `false`, would take every part in every run of the schedule. The
+    // step begins with its name, its id and its script, with no `if:` among them, and the lines after the script are
+    // held with what the step gives it. The job has no `if:` of its own, and no `continue-on-error`, which lets a run
+    // pass when the job fails: a run that passed that way, with no suite run, would be read by the next one as a
+    // success.
+    expect(
+      ofTheNight.map(({ name, job }) => [
+        name,
+        /\n {6}- name: Decide\n {8}id: decide\n {8}run: \|\n/.test(job),
+        /\n {4}if:/.test(job),
+        /\n {4}continue-on-error:/.test(job),
+      ]),
+    ).toEqual([
+      ["e2e-tests.yaml", true, false, false],
+      ["views-tests.yaml", true, false, false],
+    ]);
+  });
+
+  it("runs the gate under the shell of the cases: neither workflow gives its steps `defaults`, of its own or of a job", () => {
+    // The step of the gate names no shell, so the runner runs its script under `bash -e`, as the cases below do. A
+    // `defaults` of the workflow or of a job could give it another shell, which the cases would not see.
+    expect(ofTheNight.map(({ name, workflow }) => [name, /^(?: {4})?defaults:/m.test(workflow)])).toEqual([
+      ["e2e-tests.yaml", false],
+      ["views-tests.yaml", false],
+    ]);
+  });
+
+  it("asks GitHub for the runs of the schedule of its own workflow on the commit, with no status in the request, and for the end or the status of the one just before its own", () => {
+    for (const workflow of ofTheNight) {
+      const run = { event: "schedule", schedule: workflow.entries[0], answer: "none\n", status: 0 };
+      const { asked } = decide(workflow, run);
+
+      expect([workflow.name, asked]).toEqual([
+        workflow.name,
+        [
+          "api",
+          `repos/${repository}/actions/workflows/${workflow.name}/runs?event=schedule&head_sha=${commit}&per_page=100`,
+          "--jq",
+          `[.workflow_runs[] | select(.id < ${id})] | max_by(.id) | .conclusion // .status // "none"`,
+        ],
+      ]);
+      // The request names no status at all: a list of the completed runs alone would leave out a run that is still
+      // going, and the gate would read the run before that one. The status of each run comes with the answer.
+      expect([workflow.name, asked.join("\n")]).toEqual([workflow.name, expect.not.stringContaining("status=")]);
+    }
+  });
+
+  it("skips the suite only when the run of the schedule just before it on the commit has ended in success, and runs it with no earlier run, after any other end, and while that run is still going or waiting", () => {
+    for (const workflow of ofTheNight) {
+      // What the real `gh` prints: `none` with no earlier run; how the run just before this one ended, in the words
+      // GitHub has for the end of a run; and, while that run has not ended, its status, in the words GitHub has for a
+      // run that is going or waiting. A run that has not ended has not succeeded.
+      for (const [last, run] of [
+        ["none", "true"],
+        ["success", "false"],
+        ["failure", "true"],
+        ["cancelled", "true"],
+        ["timed_out", "true"],
+        ["startup_failure", "true"],
+        ["action_required", "true"],
+        ["neutral", "true"],
+        ["skipped", "true"],
+        ["stale", "true"],
+        ["in_progress", "true"],
+        ["queued", "true"],
+        ["waiting", "true"],
+        ["requested", "true"],
+        ["pending", "true"],
       ] as const) {
-        const output = join(directory, "output");
-
-        writeFileSync(output, "");
-        const result = spawnSync("/bin/bash", ["-e", "-c", script], {
-          env: {
-            GITHUB_EVENT_NAME: event,
-            GITHUB_OUTPUT: output,
-            NOW: `${now}`,
-            COMMITTED: `${now - age}`,
-            DAY: `${day}`,
-          },
-          encoding: "utf8",
-          timeout: 10_000,
+        const decided = decide(workflow, {
+          event: "schedule",
+          schedule: workflow.entries[0],
+          answer: `${last}\n`,
+          status: 0,
         });
 
-        expect([event, age, day, result.status, readFileSync(output, "utf8")]).toEqual([
-          event,
-          age,
-          day,
-          0,
-          `run=${run}\n`,
+        expect([workflow.name, last, decided]).toMatchObject([
+          workflow.name,
+          last,
+          {
+            status: 0,
+            output: `run=${run}\n`,
+            log: `The last earlier run of the schedule on ${commit}: ${last}: run=${run}\n`,
+            errors: "",
+          },
         ]);
       }
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("runs the suite when the answer is not `success` to the letter: nothing at all, or a word that is neither the end nor the status of a run", () => {
+    for (const workflow of ofTheNight) {
+      for (const answer of ["", "\n", "null\n", "Success\n", "successful\n", "success failure\n", " success\n"]) {
+        const decided = decide(workflow, { event: "schedule", schedule: workflow.entries[0], answer, status: 0 });
+
+        // The shell drops the end of the line of the answer, and the gate says the rest as it read it.
+        expect([workflow.name, answer, decided]).toMatchObject([
+          workflow.name,
+          answer,
+          {
+            status: 0,
+            output: "run=true\n",
+            log: `The last earlier run of the schedule on ${commit}: ${answer.replace(/\n$/, "")}: run=true\n`,
+            errors: "",
+          },
+        ]);
+      }
+    }
+  });
+
+  it("runs the suite when the earlier runs cannot be read", () => {
+    for (const workflow of ofTheNight) {
+      // A `gh` that fails, with nothing printed and with `success` printed before it failed.
+      for (const answer of ["", "success\n"]) {
+        const decided = decide(workflow, { event: "schedule", schedule: workflow.entries[0], answer, status: 1 });
+
+        expect([workflow.name, answer, decided]).toMatchObject([
+          workflow.name,
+          answer,
+          {
+            status: 0,
+            output: "run=true\n",
+            log: "The earlier runs of the schedule could not be read: run=true\n",
+            errors: "",
+          },
+        ]);
+      }
+    }
+  });
+
+  it("runs for the entry of Monday whatever the run just before it did, and by hand, and asks GitHub nothing", () => {
+    for (const workflow of ofTheNight) {
+      // The `gh` of these cases would answer that the run just before this one ended in success: it is not asked.
+      expect([
+        workflow.name,
+        decide(workflow, { event: "schedule", schedule: workflow.entries[1], answer: "success\n", status: 0 }),
+      ]).toEqual([
+        workflow.name,
+        {
+          status: 0,
+          output: "run=true\n",
+          log: "The entry of Monday started the run: run=true\n",
+          errors: "",
+          asked: [],
+        },
+      ]);
+      expect([
+        workflow.name,
+        decide(workflow, { event: "workflow_dispatch", schedule: "", answer: "success\n", status: 0 }),
+      ]).toEqual([workflow.name, { status: 0, output: "run=true\n", log: "", errors: "", asked: [] }]);
+    }
+  });
+
+  it("decides a run of the schedule that names no entry by the run just before it, and does not take it for the entry of Monday", () => {
+    for (const workflow of ofTheNight) {
+      for (const [last, run] of [
+        ["none", "true"],
+        ["success", "false"],
+        ["failure", "true"],
+        ["in_progress", "true"],
+      ] as const) {
+        const decided = decide(workflow, { event: "schedule", schedule: "", answer: `${last}\n`, status: 0 });
+
+        expect([workflow.name, last, decided]).toMatchObject([
+          workflow.name,
+          last,
+          {
+            status: 0,
+            output: `run=${run}\n`,
+            log: `The last earlier run of the schedule on ${commit}: ${last}: run=${run}\n`,
+            errors: "",
+          },
+        ]);
+      }
     }
   });
 
@@ -385,5 +667,27 @@ describe("the runs of the night and by hand", () => {
     expect(workflow).toMatch(
       /\n {4}name: e2e tests\n {4}needs: night\n {4}if: \$\{\{ needs\.night\.outputs\.run == 'true' \}\}\n/,
     );
+  });
+
+  it("lets no suite fail in a green run: no job of the two workflows has `continue-on-error`, and neither has the step that runs the suite", () => {
+    // With that key on its job or on its step, a suite that fails can leave a green run, and the gate of the next runs
+    // of the other entry then reads a success and skips the suite, until main moves or the entry of Monday. No job has
+    // the key among its own. The step that runs the suite is held whole: its name, its script and what it is given,
+    // then one empty line and the step or the comment that follows.
+    const suites = [
+      /\n {6}- name: Run the fixtures and the transport proof\n {8}run: pnpm --color=always e2e\n\n {6}- name: /,
+      /\n {6}- name: Run the suites of the part\n {8}run: node e2e\/scripts\/local-demo\.mts views --context kind-freelens-velero-dev\n {8}env:\n {10}E2E_TEST_PATTERN: \$\{\{ join\(matrix\.part\.suites, ' '\) \}\}\n {10}E2E_ENVIRONMENT: \$\{\{ matrix\.part\.environment \}\}\n\n {6}# /,
+    ];
+
+    expect(
+      ofTheNight.map(({ name, workflow }, index) => [
+        name,
+        /\n {4}continue-on-error:/.test(workflow),
+        suites[index].test(workflow),
+      ]),
+    ).toEqual([
+      ["e2e-tests.yaml", false, true],
+      ["views-tests.yaml", false, true],
+    ]);
   });
 });

@@ -962,16 +962,27 @@ the merge of a change that only they prove, as
   environment; and three on the CRDs of the release alone with the static fixtures
   and the counterparts of what the controllers leave in the installation, for the
   twelve other suites, the one of the actions among them, and FND-10. A first job
-  decides the parts, of which three run at a time: every part, or none on a night
-  with nothing to prove; and, for a run started by hand with a `base`, a commit, the
+  decides the parts, of which three run at a time: every part, or none in a run of
+  the schedule that has nothing to prove; and, for a run started by hand with a
+  `base`, a commit, the
   parts that the files changed since it reach by the rules of `e2e/views-parts.json`,
   every part for a file no rule knows and none for documents and unit tests alone.
   The job `views in Freelens v2` passes when the parts it chose passed, or when it
   chose none, and unit tests check the rules and that the parts name every suite once.
 - `e2e-tests.yaml`: the environment brought up, the fixtures and the transport
-  proof, and the environment taken down. At night a first job decides whether there
-  is something to prove, as the first job of the views does: a commit of main of the
-  last thirty hours, or a Monday.
+  proof, and the environment taken down. In a run of the schedule a first job decides
+  whether there is something to prove, as the first job of the views does, by the
+  commit and not by the clock: a run that the entry of Monday started always runs the
+  suite, and a run that the other entry started skips it only when the run of the
+  schedule of the same workflow just before it on the same commit has ended in
+  success. A run that is still going or waiting has not succeeded. So after a run of
+  the schedule that did not succeed, one of the entry of Monday too, the next one runs
+  the suite again, until one succeeds or main moves. When a run of the schedule is
+  started again, start the last one, not an older one: a run reads only the run just
+  before it. GitHub starts a scheduled run later than its entry, by hours on some
+  days, so the hour of an entry is when a run is due and not when it starts: a commit
+  of main is tried by the first run of the schedule that sees it, whenever that run
+  starts.
 - `osv-scanner.yaml`, and `mise-lock-check.yaml` for a pull request that changes
   `.nvmrc`, `mise.toml` or `mise.lock`.
 
