@@ -134,7 +134,7 @@ Rules that hold on top of the process:
 
 - Every mutating Kubernetes operation of development and tests runs against a
   disposable kind cluster created by this repository's scripts, on a developer
-  machine or on a CI runner. Hosted CI runs the same suites on synthetic data
+  machine or on a CI runner. Hosted CI runs its tests on synthetic data
   only. Never use a shared, remote or real cluster as a test target.
 - External environment access is permitted only for strictly read-only operations
   against a target explicitly identified and authorized by the user, and only when
@@ -463,8 +463,8 @@ test environment and of the process of this repository.
   of this machine, would give the views no offset, and they would say "not known"
   with nothing to tell why.
 - The verification of the test environment refuses an installation that holds a
-  schedule, and each part of the hosted job on that environment runs it after the
-  cleanup of the fixtures: the schedule the controller of the installation
+  schedule, and a whole run of the views ends with it, after the cleanup of the
+  fixtures: the schedule the controller of the installation
   validates, a fixture of the adherence, goes with that cleanup, by its identity,
   before it. That controller sends a PATCH of the schedule at each of its looks
   with nothing changed, once a minute (measured on 2026-10-26), which every suite
@@ -495,8 +495,8 @@ test environment and of the process of this repository.
   v2.0.0-0-nightly-2026-10-25 (runs of 2026-10-26); an application that did not
   would show that schedule not known, and the suite says which in one constant.
   The suite took 133 to 138 seconds alone on the machine of the runs, about four
-  minutes with the build, the pack and the start of its runner, and the hosted job
-  runs it in its part without a controller, by the name `velero-e2e-adherence`. The
+  minutes with the build, the pack and the start of its runner, and runs without a
+  controller too, by the name `velero-e2e-adherence`. The
   list of three hundred schedules ordered by a column of the host answers in 100
   to 113 ms, alike for each column and direction, and a search of it in 62 to 309
   ms, about a quarter of a second more from the key, which the host waits before
@@ -934,12 +934,14 @@ file is saved. What the package bundles is in
 ## Workflows
 
 The hosted checks run on main and on every pull request, on synthetic data only.
-The two long ones, the views and the end to end tests, run at night on main and
-when they are started by hand, and never for a push or a pull request: the hosted
-runners are shared by the repositories of the organization. Start them by hand
-before a release, before the merge of an update of the test environment and before
-the merge of a change that only they prove, as
-[TESTING.md](docs/development/TESTING.md#when-the-long-suites-run) says:
+The long suites do not: the hosted runners are shared by the repositories of the
+organization. The end to end tests run at night on main and when they are started by
+hand. The suites of the views and the pre-review run on a workstation and in no
+workflow, as `test/workflows.test.ts` holds. Both are due before a release, before the
+merge of an update of the test environment and before the merge of a change that only
+they prove, and the pull request says which suites ran, on which commit and how they
+ended: [TESTING.md](docs/development/TESTING.md#when-the-long-suites-run) has the
+cases and the commands. The workflows:
 
 - `check.yaml`: the build, the type check of the nine programs, lint and Knip.
 - `trunk-check.yaml`: Trunk on every file.
@@ -949,32 +951,13 @@ the merge of a change that only they prove, as
   in Freelens built from source at the commit of the validation target, on the
   disposable kind cluster with the CRDs of the release alone that
   `pnpm e2e:cluster:up:definitions` makes, taken down whatever happens.
-  Freelens is built through `.github/actions/build-freelens`, the composite
-  action it shares with `views-tests.yaml`; by the rules of the parts a change of
-  that action reaches every part of the views.
-- `views-tests.yaml`: every suite of the views, the pre-review and FND-10, in six
-  parts side by side, each a job with an environment of its own and one run of the
-  runner of `pnpm e2e:views`, in Freelens built at the same commit: three on the
-  environment and the fixtures of `pnpm demo:up`, for the suites that read what
-  only a server makes (the artifacts, the pre-review, the volumes, the server and
-  the repositories),
-  each then with the cleanup of the fixtures and the verification of the
-  environment; and three on the CRDs of the release alone with the static fixtures
-  and the counterparts of what the controllers leave in the installation, for the
-  twelve other suites, the one of the actions among them, and FND-10. A first job
-  decides the parts, of which three run at a time: every part, or none in a run of
-  the schedule that has nothing to prove; and, for a run started by hand with a
-  `base`, a commit, the
-  parts that the files changed since it reach by the rules of `e2e/views-parts.json`,
-  every part for a file no rule knows and none for documents and unit tests alone.
-  The job `views in Freelens v2` passes when the parts it chose passed, or when it
-  chose none, and unit tests check the rules and that the parts name every suite once.
+  Freelens is built through the composite action `.github/actions/build-freelens`.
 - `e2e-tests.yaml`: the environment brought up, the fixtures and the transport
   proof, and the environment taken down. In a run of the schedule a first job decides
-  whether there is something to prove, as the first job of the views does, by the
-  commit and not by the clock: a run that the entry of Monday started always runs the
-  suite, and a run that the other entry started skips it only when the run of the
-  schedule of the same workflow just before it on the same commit has ended in
+  whether there is something to prove, by the commit and not by the clock: a run that
+  the entry of Monday started always runs the suite, and a run that the other entry
+  started skips it only when the run of the schedule of the same workflow just before
+  it on the same commit has ended in
   success. A run that is still going or waiting has not succeeded. So after a run of
   the schedule that did not succeed, one of the entry of Monday too, the next one runs
   the suite again, until one succeeds or main moves. When a run of the schedule is
@@ -986,8 +969,8 @@ the merge of a change that only they prove, as
 - `osv-scanner.yaml`, and `mise-lock-check.yaml` for a pull request that changes
   `.nvmrc`, `mise.toml` or `mise.lock`.
 
-The two workflows that build Freelens name the commit once, in `freelens_ref`,
-and cache the build by it and by nothing else; a unit test ties that line to the
+The workflow that builds Freelens names the commit once, in `freelens_ref`,
+and caches the build by it and by nothing else; a unit test ties that line to the
 header of [SPEC-0015](docs/specs/SPEC-0015-freelens-v2-host.md), so the pin moves
 in both places when the target moves with a release of Freelens. A release is
 `npm-version.yaml`, which opens the pull request of the version, `tag.yaml`, which
@@ -1070,7 +1053,7 @@ Code shared between both processes goes to `src/common/`.
 2. **Test changes** before committing
 3. **Run validation before committing:** `pnpm lint:fix && pnpm type:check && pnpm test:unit`
 4. **For Markdown and YAML:** run `pnpm trunk:fix`
-5. **Before a merge or a release, start the long suites by hand when they are due**: no pull request runs the views or the end to end tests, see [when the long suites run](docs/development/TESTING.md#when-the-long-suites-run)
+5. **Before a merge or a release, run the long suites when they are due**: no pull request runs the end to end tests, which are started by hand, or the views, which run on a workstation, see [when the long suites run](docs/development/TESTING.md#when-the-long-suites-run)
 6. **Move the target with each release of Freelens**, in the pull request of Renovate that brings it, and read the main branch of the host before a slice and a merge only while a change of the extension API is coming: see the host drift watch in `docs/development/PROCESS.md`
 
 ## GitHub Actions (Claude Code Action) Rules

@@ -3239,11 +3239,10 @@ function prepareDemo(): void {
   );
 }
 
-// The suites run from this repository, under its Vitest, and start the Freelens that FREELENS_APP names:
-// the package of the validation target on a machine of a developer, a build of the host from source in CI.
+// The suites run from this repository, under its Vitest, on a workstation, and start the Freelens that
+// FREELENS_APP names: the package of the validation target, or a build of the host from source at its commit.
 // E2E_TEST_PATTERN names what is run: one name, or several separated by spaces, each a part of the names
-// of the files, as Vitest takes it. CI runs the suites of the views and FND-10 in parts side by side, each
-// with an environment of its own and one run of this runner (.github/workflows/views-tests.yaml).
+// of the files, as Vitest takes it.
 async function runViews(): Promise<void> {
   const suites = (process.env.E2E_TEST_PATTERN ?? "velero-e2e").split(/\s+/).filter(Boolean);
   const pattern = suites.join("+");
@@ -3271,8 +3270,8 @@ async function runViews(): Promise<void> {
   );
   requireCondition(tarballs.length === 1, "One packed extension is expected in the repository: run pnpm pack");
   // On the environment of the CRDs alone no controller runs: the suites that read what the fixtures wrote, the
-  // counterparts of what the controllers leave among them, run on it. A part of the hosted job names the environment
-  // it brought up, and runs on no other.
+  // counterparts of what the controllers leave among them, run on it. E2E_ENVIRONMENT, when it is set, names the one
+  // environment the suites may run on.
   const withoutController = journal.mode === "definitions";
   const expected = process.env.E2E_ENVIRONMENT ?? "";
 

@@ -11644,52 +11644,6 @@ describe("platform of the test environment", () => {
     expect(workflow).toContain("runs-on: ubuntu-24.04-arm");
   });
 
-  it("uploads from the run of the views their screenshots and reports, and nothing of the state", () => {
-    // What the workflow does, with the action that builds Freelens, without what they say of themselves in comments.
-    const workflow = workflowAsRun("views-tests.yaml");
-    const uploads = [...workflow.matchAll(/uses: actions\/upload-artifact@[^\n]+\n\s+with:\n((?:\s{10,}[^\n]+\n)+)/g)];
-    const saved = [...workflow.matchAll(/uses: actions\/cache\/save@[^\n]+\n\s+with:\n\s+path: ([^\n]+)/g)];
-
-    expect(uploads).toHaveLength(1);
-    expect(uploads[0][1]).toMatch(/\n?\s+path: e2e-artifacts\/\n/);
-    expect(uploads[0][1].match(/path:/g)).toHaveLength(1);
-    // The only things kept from a run are the binaries the build of Freelens downloaded and checked against its
-    // lock, the Electron it downloaded and the application that was built, which hold nothing of a run.
-    expect(saved.map((match) => match[1])).toEqual([
-      "freelens/freelens/binaries",
-      "~/.cache/electron",
-      "freelens/freelens/dist",
-    ]);
-    expect(workflow).not.toMatch(/\.local\/state|kubeconfig|credentials|operations\.log/);
-    expect(workflow).toMatch(/if: always\(\)\n\s+run: node e2e\/scripts\/local-demo\.mts down --context/);
-    expect(workflow).toContain("runs-on: ubuntu-24.04-arm");
-    expect(workflow).toMatch(/^permissions:\n {2}contents: read$/m);
-  });
-
-  it("runs each part of the job of the views on the environment it names, and passes the check only when the parts chosen passed", () => {
-    const workflow = readFileSync(new URL("../.github/workflows/views-tests.yaml", import.meta.url), "utf8");
-
-    // The parts and the suites of each are in e2e/views-parts.json, which test/views-plan.test.ts checks.
-    // The environment of a part is the one it names, brought up by the step of the environment, told to the runner,
-    // which runs on no other, and cleaned with the server only where there is one.
-    expect(workflow).toMatch(
-      /\n {10}if \[ "\$\{ENVIRONMENT\}" = definitions \]; then\n {12}pnpm --color=always e2e:cluster:up:definitions\n {12}node e2e\/scripts\/local-demo\.mts fixtures-static --context kind-freelens-velero-dev\n {10}else\n {12}pnpm --color=always demo:up\n {10}fi\n {8}env:\n {10}ENVIRONMENT: \$\{\{ matrix\.part\.environment \}\}\n/,
-    );
-    expect(workflow).toMatch(/\n {10}E2E_ENVIRONMENT: \$\{\{ matrix\.part\.environment \}\}\n/);
-    expect(workflow).toMatch(
-      /\n {8}if: \$\{\{ !cancelled\(\) && steps\.environment\.outcome == 'success' && matrix\.part\.environment == 'demo' \}\}\n {8}run: \|\n {10}node e2e\/scripts\/local-demo\.mts fixtures-cleanup /,
-    );
-    expect(workflow).toMatch(/\n {10}E2E_TEST_PATTERN: \$\{\{ join\(matrix\.part\.suites, ' '\) \}\}\n/);
-    // The job of the name of the check passes when every part the plan chose passed, or when it chose none, whatever
-    // happened to the run.
-    expect(workflow).toMatch(
-      /\n {2}views:\n {4}name: views in Freelens v2\n {4}needs: \[plan, test-views\]\n {4}if: \$\{\{ always\(\) \}\}\n/,
-    );
-    expect(workflow).toMatch(
-      /\n {10}test "\$\{PLAN\}" = success\n {10}if \[ "\$\{PARTS\}" = "\[\]" \]; then\n {12}echo [^\n]+\n {12}exit 0\n {10}fi\n {10}test "\$\{RESULT\}" = success\n/,
-    );
-  });
-
   it("gives the views without a controller an installation of their own, with the counterparts of what the controllers leave in the one of the demo, which the suites look for by the names of the run", () => {
     const run = "0a1b2c3d";
     const owner = "synthetic-owner";
@@ -11962,6 +11916,8 @@ describe("platform of the test environment", () => {
     expect(uploads).toHaveLength(1);
     expect(uploads[0][1]).toMatch(/\n?\s+path: e2e-artifacts\/\n/);
     expect(uploads[0][1].match(/path:/g)).toHaveLength(1);
+    // The only things kept from a run are the binaries the build of Freelens downloaded and checked against its
+    // lock, the Electron it downloaded and the application that was built, which hold nothing of a run.
     expect(saved.map((match) => match[1])).toEqual([
       "freelens/freelens/binaries",
       "~/.cache/electron",
@@ -11991,7 +11947,7 @@ describe("platform of the test environment", () => {
     expect(release).toMatch(/\n\s+prerelease: \$\{\{ contains\(github\.ref_name, '-'\) \}\}\n/);
   });
 
-  it("builds Freelens for the views and for the integration at the validation target of SPEC-0015, named once", () => {
+  it("builds Freelens for the integration tests at the validation target of SPEC-0015, named once", () => {
     const spec = readFileSync(new URL("../docs/specs/SPEC-0015-freelens-v2-host.md", import.meta.url), "utf8");
     const target = /^- \*\*Freelens validation target:\*\* freelensapp\/freelens `([0-9a-f]{40})`/m.exec(spec)?.[1];
 
@@ -12004,7 +11960,7 @@ describe("platform of the test environment", () => {
 
     // The workflows that build Freelens build it through the action, and every workflow that calls the action is held
     // below to what the action needs from it.
-    expect(callers).toEqual(["integration-tests.yaml", "views-tests.yaml"]);
+    expect(callers).toEqual(["integration-tests.yaml"]);
     for (const name of callers) {
       const workflow = read(`.github/workflows/${name}`);
 

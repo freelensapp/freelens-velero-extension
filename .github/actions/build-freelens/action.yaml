@@ -1,4 +1,4 @@
-# The steps the workflows of the integration tests and of the views share: the
+# The steps that give the integration tests the application they start: the
 # Electron application of freelensapp/freelens built at the commit it is given,
 # or the build the cache keeps for that commit, with the sandbox of the
 # application let start and its path in FREELENS_APP. It leaves the job on the
