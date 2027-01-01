@@ -1645,7 +1645,7 @@ application, in the pre-review and end to end. The evidence, by check:
   it, which gives a proposal of its time back, a choice of the cluster-scoped resources,
   the review, the name of the backup typed and Escape in it, Escape back to the form,
   and the way back to the backup, with nothing created. 47 cases.
-- The parts of the views ([`views-plan.test.ts`](../../test/views-plan.test.ts)): the
+- The parts of the views ([`views-plan.test.ts`](https://github.com/freelensapp/freelens-velero-extension/blob/9f31f68d83eb5dac4b4a2a31b1678bf6fd698ae0/test/views-plan.test.ts)): the
   view of a backup, where Restore is asked, runs its tabs and the actions; the form, the
   words and the choices of a restore run the actions.
 
@@ -1976,7 +1976,7 @@ application, in the pre-review and end to end. The evidence, by check:
   review, which has the focus, Escape back to the command that asks again, Escape back
   to the view, whose way back has the focus, and Escape back to the row of the schedule,
   with nothing sent. 49 cases.
-- The parts of the views ([`views-plan.test.ts`](../../test/views-plan.test.ts)): the
+- The parts of the views ([`views-plan.test.ts`](https://github.com/freelensapp/freelens-velero-extension/blob/9f31f68d83eb5dac4b4a2a31b1678bf6fd698ae0/test/views-plan.test.ts)): the
   workspace, the patch, its words and the adherence they say a resume with run the suite
   of the actions.
 
@@ -2420,7 +2420,7 @@ application, in the pre-review and end to end. The evidence, by check:
   again, Escape on a new review back to that command, Escape back to the view, whose
   way back has the focus, and Escape back to the row of the backup, with no request in
   the installation of the views. 51 cases.
-- The parts of the views ([`views-plan.test.ts`](../../test/views-plan.test.ts)): the
+- The parts of the views ([`views-plan.test.ts`](https://github.com/freelensapp/freelens-velero-extension/blob/9f31f68d83eb5dac4b4a2a31b1678bf6fd698ae0/test/views-plan.test.ts)): the
   workspace of the deletion, its words and the request run the suite of the actions.
 
 Four changes made on purpose to the code of the first two pull requests, for the

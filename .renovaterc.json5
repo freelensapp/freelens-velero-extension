@@ -158,7 +158,7 @@
       "description": "The pins of the test environment.",
       "matchFileNames": ["e2e/scripts/**"],
       "prBodyNotes": [
-        "This is a pin of the test environment. Before merging, run the upstream drift watch of `docs/development/PROCESS.md` for the version it moves to, then start the E2E tests and the Views tests by hand on this branch and wait for them: they bring the environment up with the new pin on the hosted runner, and no pull request starts them."
+        "This is a pin of the test environment. Before merging, run the upstream drift watch of `docs/development/PROCESS.md` for the version it moves to, then run the long suites on this branch and wait for them, the E2E tests started by hand and the suites of the views on a workstation (`docs/development/TESTING.md`, When The Long Suites Run): they bring the environment up with the new pin, and no pull request starts them."
       ]
     },
     {

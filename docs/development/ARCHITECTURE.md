@@ -123,22 +123,22 @@ strict peer dependencies, so that a library shared with the host outside the pee
 range of the SDK fails the install.
 
 The hosted checks are the ones of the other extensions of the organization, on
-every pull request and on main, but the end-to-end tests and the tests of the
-views, which run at night on main and when they are started by hand
+every pull request and on main, but the end-to-end tests, which run at night on main
+and when they are started by hand
 ([when the long suites run](TESTING.md#when-the-long-suites-run)): the build, the
 type check, lint and Knip; Trunk; the unit tests; the integration tests, FND-10 and a session for each of the ten
 kinds of the template's integration test, which install the packed build in a
 Freelens built from source at the commit of the validation target, on a disposable
 kind cluster of the scripts of this repository; the end-to-end tests, which bring
 the test environment up on the runner, run the fixtures and the transport proof
-and take it down; the tests of the views, which run the suites, the pre-review
-and FND-10 in a Freelens built from source at the same commit against the fixtures
-of that environment, the build cached by the commit and not by a version; the
-integration tests and the tests of the views build it through one composite
-action, `.github/actions/build-freelens`, which each gives the commit it names
-once, and share its caches; OSV-Scanner; and, on a pull request that changes
+and take it down; OSV-Scanner; and, on a pull request that changes
 `.nvmrc`, `mise.toml` or `mise.lock`, the check of `mise.lock`. They run on
-synthetic data only. Renovate and the daily maintenance workflows of the
+synthetic data only. The integration tests build Freelens through a composite
+action, `.github/actions/build-freelens`, given the commit their workflow names
+once, and cache the build by that commit and not by a version. The suites of the
+views and the pre-review run against the fixtures of the test environment on a
+workstation, in a Freelens at the same commit, and no workflow starts them.
+Renovate and the daily maintenance workflows of the
 organization (npm audit, npm dedupe, Biome migrate, Trunk upgrade) open their pull
 requests on branches named `automated/*`. A release is three workflows: the version
 workflow opens the pull request that sets the version, the tag workflow tags main

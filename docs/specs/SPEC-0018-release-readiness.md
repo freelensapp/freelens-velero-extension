@@ -7,7 +7,7 @@
 - **Reviewed main:** not relevant: the subject of this spec is the release of the extension, its checks and its documents
 - **Freelens validation target:** Freelens v2, the validation target of [SPEC-0015](SPEC-0015-freelens-v2-host.md), freelensapp/freelens `b9b53e16056578c5407312eba5823a089972f6d5`, the commit of the tag v2.0.0 of the release Freelens 2.0.0
 - **Dependencies:** every spec of v1.0.0, SPEC-0001 to SPEC-0017; [D10 of SPEC-0015](SPEC-0015-freelens-v2-host.md#d10-the-version-and-the-release), the version line, with no prerelease before 1.0.0 since [the amendment](#2026-11-09-no-prerelease-before-100) of 2026-11-09; the fifth milestone, done and reviewed: its review gate passed with the lead maintainer on 2026-11-09
-- **Approval:** Approved by the lead maintainer on 2026-11-09, with D1 to D19 as proposed; D11b is carried out with an owner of the npm scope `@freelensapp` when the first prerelease is asked for. Amended the same day, decided by the lead maintainer on 2026-11-09: the version, tag and release workflows are the template's of the organization; what the requirements below asked beyond it is not taken; and the README follows the template too, with no `CHANGELOG.md` and no Verify a release ([the amendment](#2026-11-09-the-release-flow-of-the-template)). Amended the same day as well, decided by the lead maintainer on 2026-11-09: the checks that go beyond the other extensions and were not made are not taken; the ones made, the HTTPS and the direct route of FND-10, the ceilings of the bundles and the identities of the roles, stay ([the amendment](#2026-11-09-the-checks-beyond-the-other-extensions)). Amended the same day once more, decided by the lead maintainer on 2026-11-09: there is no prerelease, and 1.0.0 is the first publication; what a prerelease was for, the proof of the assets, the check by version and the drift watch before it, is made for 1.0.0, and D11b is carried out when 1.0.0 is asked for ([the amendment](#2026-11-09-no-prerelease-before-100)). Amended the same day a fourth time, decided by the lead maintainer on 2026-11-09 and recorded on 2026-11-10: the environment `publishing` stays the template's, with no required reviewer, and the second step of D11b is not taken ([the amendment](#2026-11-09-the-environment-of-the-template)). Amended the same day a fifth time, decided by the lead maintainer on 2026-11-09 and recorded on 2026-11-10: the README has the sections of the other extensions, with no Troubleshooting ([the amendment](#2026-11-09-the-sections-of-the-other-extensions)). Amended on 2026-12-23, decided by the lead maintainer that day: on a pull request and on a push to main only short tests run, and the suites that need the real operator and the long sessions run at night on main and when they are started by hand; which ones those are, the suites of the views and the end to end tests, was decided while implementing ([the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand)). D8 is not taken, decided by the lead maintainer on 2026-11-09: the pre-review stays the visual one of the other extensions; the scan is not kept
+- **Approval:** Approved by the lead maintainer on 2026-11-09, with D1 to D19 as proposed; D11b is carried out with an owner of the npm scope `@freelensapp` when the first prerelease is asked for. Amended the same day, decided by the lead maintainer on 2026-11-09: the version, tag and release workflows are the template's of the organization; what the requirements below asked beyond it is not taken; and the README follows the template too, with no `CHANGELOG.md` and no Verify a release ([the amendment](#2026-11-09-the-release-flow-of-the-template)). Amended the same day as well, decided by the lead maintainer on 2026-11-09: the checks that go beyond the other extensions and were not made are not taken; the ones made, the HTTPS and the direct route of FND-10, the ceilings of the bundles and the identities of the roles, stay ([the amendment](#2026-11-09-the-checks-beyond-the-other-extensions)). Amended the same day once more, decided by the lead maintainer on 2026-11-09: there is no prerelease, and 1.0.0 is the first publication; what a prerelease was for, the proof of the assets, the check by version and the drift watch before it, is made for 1.0.0, and D11b is carried out when 1.0.0 is asked for ([the amendment](#2026-11-09-no-prerelease-before-100)). Amended the same day a fourth time, decided by the lead maintainer on 2026-11-09 and recorded on 2026-11-10: the environment `publishing` stays the template's, with no required reviewer, and the second step of D11b is not taken ([the amendment](#2026-11-09-the-environment-of-the-template)). Amended the same day a fifth time, decided by the lead maintainer on 2026-11-09 and recorded on 2026-11-10: the README has the sections of the other extensions, with no Troubleshooting ([the amendment](#2026-11-09-the-sections-of-the-other-extensions)). Amended on 2026-12-23, decided by the lead maintainer that day: on a pull request and on a push to main only short tests run, and the suites that need the real operator and the long sessions run at night on main and when they are started by hand; which ones those are, the suites of the views and the end to end tests, was decided while implementing ([the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand)). Amended on 2027-01-01: the suites of the views run on a workstation, and no workflow starts them ([the amendment](#2027-01-01-the-views-on-a-workstation)). D8 is not taken, decided by the lead maintainer on 2026-11-09: the pre-review stays the visual one of the other extensions; the scan is not kept
 
 Governed by [AGENTS.md](../../AGENTS.md). A completed draft is not approval to
 implement.
@@ -119,8 +119,8 @@ Excluded, with their owners:
 
 | ID | Contract | Acceptance check |
 | --- | --- | --- |
-| REQ-285 | Amended on 2026-11-09, see [the amendment](#2026-11-09-the-environment-of-the-template), and on 2026-12-23, see [the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand): the gate of the publication is the merge of the pull request of the version, and the runs of the merge commit are read after the publication. The regression of 1.0.0 is every check of SPEC-0001 to SPEC-0017 and of this spec, each in its layer, run where [the table](#where-each-check-runs) says: on every pull request and on every push to main, or at night on main and when it is started by hand. No check of those specs is removed, skipped or loosened for the release. Before the pull request of a version is merged, the last runs on main of every workflow of the table that runs there, of a push and, for the views and the end to end tests, one started by hand for the release, and the checks of that pull request are green; a run that passed only when run again is recorded with its first failure. The tag names the merge commit (REQ-315), whose runs start with the merge and end after the publication, which the tag starts with no approval to wait for: they are read and recorded with their counts once they end. A red run found after a publication is handled as [the way back](#the-way-back) says | REG-01 |
-| REQ-286 | Amended on 2026-11-09, see [the amendment](#2026-11-09-the-release-flow-of-the-template): taken in its first half alone. The steps that build Freelens at the commit of the validation target are one composite action, `.github/actions/build-freelens`, which the workflows of the integration test and of the views call, each with the commit it names once. The rest is not taken: the release workflow is the template's, one job that checks the tag, builds, packs and publishes, with no job `package`, no FND-10 on the file it publishes and no run on a pull request or by hand, so G1.1, no check installs the file the release publishes, stays open | REG-02 |
+| REQ-285 | Amended on 2026-11-09, see [the amendment](#2026-11-09-the-environment-of-the-template), on 2026-12-23, see [the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand), and on 2027-01-01, see [the amendment](#2027-01-01-the-views-on-a-workstation): the gate of the publication is the merge of the pull request of the version, and the runs of the merge commit are read after the publication. The regression of 1.0.0 is every check of SPEC-0001 to SPEC-0017 and of this spec, each in its layer, run where [the table](#where-each-check-runs) says: on every pull request and on every push to main, at night on main and when it is started by hand, or on a workstation. No check of those specs is removed, skipped or loosened for the release. Before the pull request of a version is merged, the last runs on main of every workflow of the table that runs there, of a push and, for the end to end tests, one started by hand for the release, the run of the views on a workstation at the commit of main to be released, and the checks of that pull request are green; a run that passed only when run again is recorded with its first failure. The tag names the merge commit (REQ-315), whose runs start with the merge and end after the publication, which the tag starts with no approval to wait for: they are read and recorded with their counts once they end. A red run found after a publication is handled as [the way back](#the-way-back) says | REG-01 |
+| REQ-286 | Amended on 2026-11-09, see [the amendment](#2026-11-09-the-release-flow-of-the-template): taken in its first half alone. The steps that build Freelens at the commit of the validation target are one composite action, `.github/actions/build-freelens`, which the workflow of the integration test calls, as the one of the views did until 2027-01-01, with the commit it names once. The rest is not taken: the release workflow is the template's, one job that checks the tag, builds, packs and publishes, with no job `package`, no FND-10 on the file it publishes and no run on a pull request or by hand, so G1.1, no check installs the file the release publishes, stays open | REG-02 |
 | REQ-287 | Not taken on 2026-11-09, see [the amendment](#2026-11-09-the-checks-beyond-the-other-extensions): a second disposable kind cluster in the environment of the suites, for the isolation between clusters (G4.1) | REG-03 |
 | REQ-314 | Not taken on 2026-11-09, see [the amendment](#2026-11-09-the-checks-beyond-the-other-extensions): two clusters at once in one packaged Freelens, their lists told apart by UID and their installations selected and kept apart (G4.1, G4.4). The gate of each frame and the count of the writes between frames stay proven by the suite of the second entry of SPEC-0009 (D4) | REG-08 |
 | REQ-288 | The roles of the README, proven both ways (G5.1: no identity holds the verbs of the write actions; G5.2: nothing proves that the reading role is enough). Two identities of the test environment hold exactly the two example roles of the README (REQ-297): the operator, for the views, the tabs, the version of the server and every action, and the reader, for the views alone. They replace the administrator of the kind cluster for the session of the extension alone: the proofs take one kubeconfig today for the session and for what they place and remove (the real schedule, the namespace of a restore), which the operator may not do, so their context holds both. With the kubeconfig of the operator, the end to end proofs of the actions, Back up now, Create backup, Create schedule, Restore, Pause and Resume and Delete backup, the proof of the download through the cluster and a request of the version of the server end as they end with the administrator. With the kubeconfig of the reader, the restricted suite of the views passes; a creation of a Backup and the patch of a Schedule, the two ways the adapter writes, each end as forbidden at the step whose verb the reader lacks, with the words of what the identity may not do, and nothing is written, which the API server counts | REG-04 |
@@ -219,21 +219,21 @@ checklist of the review of the milestone (REQ-312).
 | The build, the type check, lint and Knip | `check.yaml` | Every one | Every one | No | No |
 | Trunk on every file | `trunk-check.yaml` | Every one | Every one | No | No |
 | FND-10 and a session for each of the ten kinds, on the CRDs of the release alone | `integration-tests.yaml` | Every one | Every one | No | No |
-| The suites of the views, the pre-review and FND-10, in six parts | `views-tests.yaml` | No; by hand on its branch, every part or the parts its changes reach | No; by hand before a release, every part | Every part, 05:17, when there is something to prove | No |
+| The suites of the views, the pre-review and FND-10 | None: on a workstation, `pnpm e2e:views` | No; on its branch, when its changes reach them | No; before a release, every suite | No | No |
 | The fixtures, the transport proof and the proofs of the actions, with the server of the release | `e2e-tests.yaml` | No; by hand on its branch | No; by hand before a release | 05:47, when there is something to prove | No |
 | OSV-Scanner | `osv-scanner.yaml` | Every one | Every one | Mondays, 20:38 | No |
 | No check, as amended on 2026-11-09: the build, the pack and the publication of the tag, and the assets of its GitHub release | `release.yaml` | No | No | No | Its one job |
 
 The two rows of the views and of the end to end tests are as amended on 2026-12-23
-([the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand)), and
-[TESTING.md](../development/TESTING.md#when-the-long-suites-run) says when to start
-them by hand and what the night has to prove.
+([the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand)) and, for the
+views, on 2027-01-01 ([the amendment](#2027-01-01-the-views-on-a-workstation)), and
+[TESTING.md](../development/TESTING.md#when-the-long-suites-run) says when each is
+due, how it is run and what the night has to prove.
 
-The six parts of the views are the ones of `e2e/views-parts.json`: three on the
-environment of the demo, with the server of the release, and three on the CRDs
-alone. The new checks of T6.1 run in these layers, as amended on 2026-11-09: the
-first half of REQ-286 in the unit tests and in the two workflows that build
-Freelens; REQ-288 in the end to end tests and in the part of the restricted
+The suites of the views run on two environments, the one of the demo, with the server
+of the release, and the CRDs of the release alone. The new checks of T6.1 run in these
+layers, as amended on 2026-11-09: the first half of REQ-286 in the unit tests and in the
+workflow that builds Freelens; REQ-288 in the end to end tests and in the restricted
 suite; REQ-289 and REQ-290 wherever FND-10 runs; REQ-317 in the unit tests.
 
 ### The Release Flow
@@ -246,8 +246,8 @@ The flow of the template of the organization, as amended on 2026-11-09
    ([the amendment](#2026-11-09-no-prerelease-before-100)) (REQ-310, REQ-313).
 2. The version workflow, started by hand with the version, opens the pull
    request of the version; it is merged once its checks and the last runs of
-   main are green, the views and the end to end tests started by hand on main for
-   the release among them (REQ-285).
+   main are green, the end to end tests started by hand on main for the release
+   among them, and the views passed on a workstation at that commit (REQ-285).
 3. The tag workflow tags main once that pull request is merged, `vX.Y.Z` or
    `vX.Y.Z-` followed by letters, digits, dots and hyphens (REQ-315).
 4. The release workflow runs its one job in the environment `publishing` at the
@@ -328,7 +328,7 @@ The files the slices change beside the specs and the documents above:
 
 | Check | Layer | Requirements | Scenario and expected evidence |
 | --- | --- | --- | --- |
-| REG-01 | Workflow, manual | REQ-285 | Before the merge of the pull request of each version: the last runs on main of each workflow of [the table](#where-each-check-runs) that runs there, of a push and, as amended on 2026-12-23 ([the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand)), started by hand for the views and the end to end tests, and the checks of that pull request, green, listed with their counts in the evidence; a run that passed when run again listed with its first failure. After the tag: the runs of the merge commit, listed with their counts once they end, after the publication, as amended on 2026-11-09 ([the amendment](#2026-11-09-the-environment-of-the-template)); the tag names that commit (REL-01) |
+| REG-01 | Workflow, manual | REQ-285 | Before the merge of the pull request of each version: the last runs on main of each workflow of [the table](#where-each-check-runs) that runs there, of a push and, as amended on 2026-12-23 ([the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand)), started by hand for the end to end tests, the run of the views on a workstation, as amended on 2027-01-01 ([the amendment](#2027-01-01-the-views-on-a-workstation)), and the checks of that pull request, green, listed with their counts in the evidence; a run that passed when run again listed with its first failure. After the tag: the runs of the merge commit, listed with their counts once they end, after the publication, as amended on 2026-11-09 ([the amendment](#2026-11-09-the-environment-of-the-template)); the tag names that commit (REL-01) |
 | REG-02 | Unit | REQ-286 | Amended on 2026-11-09, see [the amendment](#2026-11-09-the-release-flow-of-the-template): the part of the target alone, with the first half of REQ-286. The case of the target reads the composite action and holds every workflow that calls it, each naming the commit of the target in one line and giving it to the action once, as the evidence of that half records; the case of `release.yaml`, its run on a pull request and the log of `package` are not taken |
 | REG-03 | Not taken | REQ-287 | Not taken on 2026-11-09, see [the amendment](#2026-11-09-the-checks-beyond-the-other-extensions) |
 | REG-08 | Not taken | REQ-314 | Not taken on 2026-11-09, see [the amendment](#2026-11-09-the-checks-beyond-the-other-extensions) |
@@ -466,7 +466,9 @@ date.
   every push to main, and the end to end tests and the views, which depend on
   images and a cluster, already run every night. Amended on 2026-12-23
   ([the amendment](#2026-12-23-the-long-suites-at-night-and-by-hand)): the
-  end to end tests and the views run at night and by hand alone. The way not
+  end to end tests and the views run at night and by hand alone; and on 2027-01-01
+  ([the amendment](#2027-01-01-the-views-on-a-workstation)): the views run on a
+  workstation alone. The way not
   taken, night runs of both, runs again a commit its pull request and its push to
   main already ran, with nothing changed but the clock and the runner.
 - **D3, the release tests the tarball it ships, in a job that cannot publish.**
@@ -2720,3 +2722,33 @@ amendment of the environment of the template names the last runs of main of the
 night, it reads the ones started by hand for the release; the evidence of 1.0.0 keeps
 the runs it lists. The text this amendment changes is the one at
 [`b67ec2d`](https://github.com/freelensapp/freelens-velero-extension/blob/b67ec2d62ec2f92b305e8d66c2f1f4e531ba4173/docs/specs/SPEC-0018-release-readiness.md).
+
+### 2027-01-01: The Views On A Workstation
+
+A suite that takes longer than twenty minutes does not run on the hosted runners,
+which every repository of the organization shares. The end to end tests, 14 to 18
+minutes on one of them, stay as the amendment of 2026-12-23 left them. The suites of
+the views and the pre-review, 108 minutes of six of them, run on a workstation, in
+the same cases: before a release, on the branch of an update of a component of the
+test environment or of a move of the validation target, and before the merge of a
+change that only they prove. No suite loses a case, and FND-10 runs with them too, as
+it does with the integration test.
+
+- `views-tests.yaml` goes, with the plan of its parts, the input `base` and the run of
+  the night. The gate of the schedule is the one of the end to end tests alone, its
+  script unchanged.
+- Two commands run every suite, each on the environment that its suites had in the
+  workflow: the ones that read what only a server makes on the one of the demo, with the
+  cleanup of the fixtures and the verification of the installation after them, and the
+  others on the CRDs of the release alone, where no controller writes what they count.
+- The pull request says which suites ran, on which commit and how they ended.
+- `test/workflows.test.ts` holds the list of the tests each workflow runs, with no way
+  to start the views in it, that the end to end tests alone run on a schedule, and that
+  the two commands of the guide leave no suite out and name each on its environment.
+- A change that is merged with no run of the views, since none of these cases asks for
+  one, meets them before the next release at the latest, and no longer in the night
+  after its merge.
+
+[TESTING.md](../development/TESTING.md#when-the-long-suites-run) has the commands. The
+text this amendment changes is the one at
+[`9f31f68`](https://github.com/freelensapp/freelens-velero-extension/blob/9f31f68d83eb5dac4b4a2a31b1678bf6fd698ae0/docs/specs/SPEC-0018-release-readiness.md).

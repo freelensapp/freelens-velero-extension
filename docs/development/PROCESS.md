@@ -26,7 +26,8 @@ agent). Agents discover it via [AGENTS.md](../../AGENTS.md) and
 6. **Verification.** After merge, the spec status moves to Verified only
    when the non-regression tests run green in CI on main, plus a manual
    check when the spec requires one. The long suites do not run at the merge:
-   their run on main is the one of the night, or one started by hand.
+   the run on main of the end to end tests is the one of the night, or one
+   started by hand, and the views run on a workstation.
 7. **Post-merge closure (do not skip).** Merging a feature PR is not the
    end of the loop: whoever merges immediately checks the CI runs on main
    and then lands a small follow-up (PR or docs commit) that moves the
@@ -149,8 +150,8 @@ that brings a release is merged:
    extension uses. The move is recorded in SPEC-0015.
 3. Record the reading in the pull request: the release, what changed for the
    extension, and what was taken in or why nothing was.
-4. Start the tests of the views by hand on the branch, which the pull request does
-   not start, and wait for them: see
+4. Run the suites of the views on the branch, on a workstation, in Freelens at the
+   new target, and say in the pull request how they ended: see
    [when the long suites run](TESTING.md#when-the-long-suites-run).
 
 The main branch of the host is still read once a day for changes to the extension
@@ -168,9 +169,10 @@ target.
 - Plain commit messages, no conventional-commit prefixes, no emoji, no em
   dash.
 - PRs against `main`, squash merge, CI green required.
-- The long suites run at night on main and when they are started by hand, not on
-  a pull request. Whoever merges starts them on the branch when they are due, and
-  before a release on main:
+- The long suites do not run on a pull request: the end to end tests run at night
+  on main and when they are started by hand, and the views on a workstation.
+  Whoever merges runs them on the branch when they are due, and before a release on
+  main, and the pull request says how they ended:
   [TESTING.md](TESTING.md#when-the-long-suites-run) says when and how.
 - An automated pull request whose title carries `[skip ci]` ran no check: run
   Trunk Check on it before merging.

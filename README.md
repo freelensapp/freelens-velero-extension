@@ -675,9 +675,10 @@ pnpm e2e:integration    # the integration test, a session for each of the ten ki
 They start the Freelens that `FREELENS_APP` names: on a machine of a
 developer, the package of the validation target, its download checked against
 the checksum the release publishes; in CI, Freelens built from source at that
-commit. In CI the integration test runs on every pull request, and the suites of
-the views and the pre-review at night on main and when they are started by hand.
-See [TESTING.md](docs/development/TESTING.md#when-the-long-suites-run).
+commit. In CI the integration test runs on every pull request. The suites of the
+views and the pre-review run on a workstation alone, before a release and before
+the merge of a change that only they prove: see
+[TESTING.md](docs/development/TESTING.md#when-the-long-suites-run).
 
 No cloud account and no personal credential is needed. Every write of
 development and tests goes to that disposable cluster, never to another one.
@@ -786,9 +787,9 @@ pnpm e2e:cluster:down
 ```
 
 `pnpm e2e:integration` builds and packs the extension first. The suites of the
-views run the same way against the environment of `pnpm demo:up`: see
+views run the same way, each on the environment it needs: see
 [Test environment](#test-environment) and
-[TESTING.md](docs/development/TESTING.md#integration-tests).
+[TESTING.md](docs/development/TESTING.md#when-the-long-suites-run).
 
 ### Testing the extension with unpublished Freelens
 

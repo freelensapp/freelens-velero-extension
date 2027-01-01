@@ -138,8 +138,7 @@ jobs:
 
       # Freelens built at the validation target, or the build the cache keeps
       # for that commit, with its sandbox let start and its path in
-      # FREELENS_APP, by the action the workflows of the integration tests and
-      # of the views share.
+      # FREELENS_APP, by the action of this repository.
       - name: Build Freelens
         uses: ./.github/actions/build-freelens
         with:

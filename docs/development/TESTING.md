@@ -83,130 +83,84 @@ Vitest alone is not a packaged-app result.
 
 ## When The Long Suites Run
 
-On a pull request and on a push to main only the short checks run: the linters and
-the type check, the unit tests, and the [integration tests](#integration-tests) in
-Freelens on the CRDs of the release alone, four to five minutes. The long suites run
-at night on main and when they are started by hand, and never for a push or a pull
-request: the hosted runners are shared by the repositories of the organization,
-twenty jobs at a time, and in December 2026 a run of the end-to-end tests held one of
-them for about 14 minutes and a run of every part of the views six of them for 108
-minutes in all.
+On a pull request and on a push to main GitHub runs the short checks alone: the
+linters and the type check, the unit tests, and the
+[integration tests](#integration-tests) in Freelens on the CRDs of the release, four
+to five minutes. The hosted runners are shared by the repositories of the
+organization, twenty jobs at a time, so a suite that takes longer than twenty minutes
+runs on a workstation: in December 2026 a run of the views held six runners for 108
+minutes in all, and one of the end-to-end tests a single one for 14 to 18.
 
-| Workflow | What only it proves | At night on main, UTC | Started by hand |
-| --- | --- | --- | --- |
-| `views-tests.yaml`, Views tests | The [views](#suites-of-the-views) in Freelens, both themes and the keyboard of the pre-review, what a server makes | 05:17, every part | Every part, or with `base` the parts the changes since that commit reach |
-| `e2e-tests.yaml`, E2E tests | The [environment](#end-to-end-tests) with the server of the release, its backups and restores, the transport and each action end to end | 05:47 | The whole of it |
+| Suites | What only they prove | Where they run |
+| --- | --- | --- |
+| The views, `pnpm e2e:views` | The [views](#suites-of-the-views) in Freelens, both themes and the keyboard of the pre-review, what a server makes | On a workstation; no workflow starts them |
+| The end-to-end tests, `e2e-tests.yaml` | The [environment](#end-to-end-tests) with the server of the release, its backups and restores, the transport and each action end to end | On a hosted runner, started by hand, and at night on main, due at 05:47 UTC, when [the gate](#the-gate-of-the-end-to-end-tests) finds something to prove |
 
-A run of the schedule first decides whether it has something to prove, by the commit
-and not by the clock. The schedule of each workflow has two entries at the hour of
-the table, one for Monday and one for every other day. A run that the entry of Monday
-started always runs the suite, for what changes outside the repository. A run that
-the other entry started skips it only when the run of the schedule of the same
-workflow just before it on the same commit, the one with the highest id below its
-own, has ended in success, which the first job asks the Actions API of GitHub. In
-every other case it runs the suite: with no earlier run, when the one before it
-failed, was cancelled, timed out or ended in any other way, when it is still going or
-waiting, and when the request to the API fails. A request that does not return is
-stopped with the first job at its limit, 5 minutes: the suite does not run in that
-run, which does not end in success, so the next run of the schedule tries again. A
-run that has nothing to prove is short and green: the end-to-end job is skipped, and
-the plan of the views takes no part, says why in its log and lets the check
-`views in Freelens v2` pass.
+`test/workflows.test.ts` holds the list of the tests each workflow runs, with no way
+to start the views in it, and that the end-to-end tests alone run on a schedule.
 
-GitHub starts a scheduled run later than its entry, by hours on some days, so the
-hour of an entry is when a run is due and not when it starts. The first job
-therefore reads no clock and asks what was tried:
+They are due:
 
-- A commit of main is tried by the first run of the schedule that sees it, whenever
-  that run starts.
-- After a run of the schedule that did not succeed, the next one runs the suite
-  again, and so on until one succeeds or main moves. This holds after a run of the
-  entry of Monday too: when it fails on a commit that had passed, the run of the
-  next day tries again.
-- After a success the runs of the other entry skip the suite until main moves, and
-  the entry of Monday still runs it.
-- A run that skipped the suite ends in success: it skipped because the run just
-  before it had ended in success. So, as long as nobody starts an old run again, a
-  row of successes starts with a run that ran the suite.
-- A run that is still going, or waiting for a runner, has not succeeded: a run of
-  the schedule that starts in the meantime runs the suite. Two runs that overlap on
-  a new commit both run it. The list of runs the API gives can lack a run created in
-  the last few seconds, so a run may not see one created a few seconds before it.
-- A run reads only the runs before it, the ones with an id below its id, so a run
-  that is started again does not read the runs that came after it. It reads them as
-  they are when it asks: a run that was started again counts as still going while
-  its new try is going, and then with the result of that try. Start again the last
-  run of the schedule, not an older one: a run reads only the run just before it. A
-  run that skipped the suite decides again when it is started again, and skips again
-  while the run just before it still shows a success: to run the suite, start the
-  workflow by hand.
-- Only runs of the schedule are read, so a run started by hand is not counted either
-  way. A commit that passed only by hand is still tried by the next run of the
-  schedule, and after a failed run of the schedule a run by hand that passes does
-  not stop the next run of the schedule from trying again.
-
-Start them by hand:
-
-- **Before a release**, both, on main with every part, before the pull request of the
-  version is merged.
+- **Before a release**, both, on main, before the pull request of the version is
+  merged.
 - **Before the merge of an update of Velero, of its plugin, of the object store or of
-  kind**, its node image and kubectl with it, both, on the branch of the update, the
-  views with every part.
+  kind**, its node image and kubectl with it, both, on the branch of the update.
 - **Before the merge of a move of the validation target** to a release of Freelens,
-  the views, on its branch, with every part.
-- **Before the merge of a change to the views**, the views, on its branch, with `base`
-  set to the commit of main the branch started from. The same goes for a change to
-  a suite or its helpers, to the modules of common, to the main process or to the
-  runner: the rules of [`views-parts.json`](../../e2e/views-parts.json) give the
-  parts it reaches.
+  the views, on its branch.
+- **Before the merge of a change to the views**, the views, on its branch. The same
+  goes for a change to a suite or its helpers, to the modules of common, to the main
+  process or to the runner.
 - **Before the merge of a change to what the end-to-end tests run**, the scripts of
   the environment, the main process or the modules of common, the end-to-end tests,
   on its branch.
 
-Any other change, an update of a library or of a tool among them, meets the long
-suites in the run of the night after its merge.
+A change to the views may take the suites it reaches alone, by their names in the
+pattern, and takes every one when that is not plain; the other cases take every one.
+Any other change, an update of a library or of a tool among them, meets the
+end-to-end tests in the run of the night after its merge, and the views before the
+next release at the latest.
 
 ```sh
-# On main, before a release, and on the branch of an update.
-gh workflow run views-tests.yaml --ref <branch>
-gh workflow run e2e-tests.yaml --ref <branch>
+# The views, the pre-review and FND-10, on a workstation with Docker, in two runs.
+# The suites that read what only a server makes.
+pnpm demo:up
+E2E_ENVIRONMENT=demo E2E_TEST_PATTERN="pre-review velero-e2e-artifacts velero-e2e-repositories velero-e2e-server velero-e2e-volumes" pnpm e2e:views
+node e2e/scripts/local-demo.mts fixtures-cleanup --context kind-freelens-velero-dev
+node e2e/scripts/local-demo.mts verify --context kind-freelens-velero-dev
+pnpm demo:down
 
-# On the branch of a change to the views, checked out here and pushed.
-gh workflow run views-tests.yaml --ref <branch> -f base="$(git merge-base origin/main HEAD)"
-```
-
-A run takes the last commit pushed to the branch: a commit pushed after it needs
-another run. It takes the branch as it is, its workflow with it, and not merged with
-main: bring a branch that is behind main up to date before the start. On a branch
-without the change of 2026-12-23 that wrote this rule, the views know no `base` and
-run their six parts at once. Wait for the run and read it before the merge. `base` is
-the SHA of a commit, and the plan refuses anything else. When the changes since `base`
-reach no part the check is green and nothing ran, as the log of the plan says.
-
-The branch of a fork is not in this repository, and `--ref` does not find it. For the
-pull request of a fork, start the run on the copy that a maintainer makes of the
-commit they reviewed, as
-[AGENTS.md](../../AGENTS.md#fork-prs-review-only) says, or run the suites on a machine
-of a developer once its code was read.
-
-Or run the same suites on a machine of a developer, with Docker and, for the views,
-the Freelens `FREELENS_APP` names:
-
-```sh
-# The end-to-end tests.
-pnpm e2e:cluster:up && pnpm e2e
+# The others, on the CRDs of the release alone, where no controller writes.
+pnpm e2e:cluster:up:definitions
+node e2e/scripts/local-demo.mts fixtures-static --context kind-freelens-velero-dev
+E2E_ENVIRONMENT=definitions E2E_TEST_PATTERN="extensions velero-e2e-actions velero-e2e-adherence velero-e2e-data-movement velero-e2e-gate velero-e2e-journey velero-e2e-locations velero-e2e-overview velero-e2e-preferences velero-e2e-restores velero-e2e-restricted velero-e2e-scale velero-e2e-schedules" pnpm e2e:views
 pnpm e2e:cluster:down
 
-# The views, the pre-review and FND-10, all of them on the environment of the demo.
-pnpm demo:up
-E2E_TEST_PATTERN="velero-e2e pre-review extensions" pnpm e2e:views
-pnpm demo:down
+# The end-to-end tests, on a hosted runner, or on a workstation.
+gh workflow run e2e-tests.yaml --ref <branch>
+pnpm e2e:cluster:up && pnpm e2e
+pnpm e2e:cluster:down
 ```
 
-`pnpm e2e:views` alone runs the suites of the views without the pre-review and
-FND-10, and a pattern names one suite: see [Suites Of The Views](#suites-of-the-views).
-A local run replaces the hosted one before the merge of a change to the views or to
-what the end-to-end tests run, and its result is said in the pull request.
+The views start the Freelens that `FREELENS_APP` names: [the release of the validation
+target, or a build of it](#the-freelens-of-the-views). The first run takes about 50
+minutes and the second about 30, with their environments. Two suites of the second,
+`velero-e2e-actions` and `velero-e2e-restricted`, count every write of a schedule, and
+the server of the first sends the one it validated a PATCH once a minute: with it, a
+case of theirs can find a write that is not the extension's. The two commands after the
+suites of the first prove that their fixtures go, the backups of the tabs through the
+server, and that the installation they leave is sound. While the suites run, create or
+delete no other kind cluster on that machine: Chromium sees the network change, and the
+requests the application has open fail with `net::ERR_NETWORK_CHANGED`.
+
+Bring a branch that is behind main up to date first, and wait for the run and read it
+before the merge: a commit pushed after it needs another run. **The pull request says
+which suites ran, on which commit and how they ended**, with the first failure of one
+that passed only when it was run again.
+
+The branch of a fork is not in this repository, and `--ref` does not find it: the
+end-to-end tests of its pull request run on the copy that a maintainer makes of the
+commit they reviewed, as [AGENTS.md](../../AGENTS.md#fork-prs-review-only) says, and the
+views on the machine of a maintainer, once its code was read.
 
 ## Integration Tests
 
@@ -218,7 +172,7 @@ isolated profile, as the [suites of the views](#suites-of-the-views) start it.
 disposable environment of this repository, checking its target before and after;
 the [workflow](../../.github/workflows/integration-tests.yaml) builds Freelens from
 source at the commit of the validation target, through the
-[action](../../.github/actions/build-freelens/action.yaml) it shares with the views,
+[action](../../.github/actions/build-freelens/action.yaml) of this repository,
 cached by that commit, brings the environment up with
 `pnpm e2e:cluster:up:definitions`, which installs the CRDs of
 the reviewed release alone, with no Velero server, node agent or store, and places
@@ -393,8 +347,56 @@ the image of the helper moves with it by hand: its tag, its digest and the versi
 the direct proof checks, then the transport proof run in its four modes. Each pull
 request of a pin of the environment asks for the
 [upstream drift watch](PROCESS.md#upstream-drift-watch) before the merge, and for
-[the long suites](#when-the-long-suites-run) started by hand on its branch, which it
-does not start itself.
+[the long suites](#when-the-long-suites-run) on its branch, which it does not start
+itself.
+
+### The Gate Of The End-To-End Tests
+
+A run of the schedule of `e2e-tests.yaml` first decides whether it has something to
+prove, by the commit and not by the clock. The schedule has two entries at 05:47 UTC,
+one for Monday and one for every other day. A run that the entry of Monday started
+always runs the suite, for what changes outside the repository. A run that the other
+entry started skips it only when the run of the schedule just before it on the same
+commit, the one with the highest id below its own, has ended in success, which the
+first job asks the Actions API of GitHub. In every other case it runs the suite: with
+no earlier run, when the one before it failed, was cancelled, timed out or ended in any
+other way, when it is still going or waiting, and when the request to the API fails. A
+request that does not return is stopped with the first job at its limit, 5 minutes: the
+suite does not run in that run, which does not end in success, so the next run of the
+schedule tries again. A run that has nothing to prove is short and green: its second
+job is skipped.
+
+GitHub starts a scheduled run later than its entry, by hours on some days, so the
+hour of an entry is when a run is due and not when it starts. The first job
+therefore reads no clock and asks what was tried:
+
+- A commit of main is tried by the first run of the schedule that sees it, whenever
+  that run starts.
+- After a run of the schedule that did not succeed, the next one runs the suite
+  again, and so on until one succeeds or main moves. This holds after a run of the
+  entry of Monday too: when it fails on a commit that had passed, the run of the
+  next day tries again.
+- After a success the runs of the other entry skip the suite until main moves, and
+  the entry of Monday still runs it.
+- A run that skipped the suite ends in success: it skipped because the run just
+  before it had ended in success. So, as long as nobody starts an old run again, a
+  row of successes starts with a run that ran the suite.
+- A run that is still going, or waiting for a runner, has not succeeded: a run of
+  the schedule that starts in the meantime runs the suite. Two runs that overlap on
+  a new commit both run it. The list of runs the API gives can lack a run created in
+  the last few seconds, so a run may not see one created a few seconds before it.
+- A run reads only the runs before it, the ones with an id below its id, so a run
+  that is started again does not read the runs that came after it. It reads them as
+  they are when it asks: a run that was started again counts as still going while
+  its new try is going, and then with the result of that try. Start again the last
+  run of the schedule, not an older one: a run reads only the run just before it. A
+  run that skipped the suite decides again when it is started again, and skips again
+  while the run just before it still shows a success: to run the suite, start the
+  workflow by hand.
+- Only runs of the schedule are read, so a run started by hand is not counted either
+  way. A commit that passed only by hand is still tried by the next run of the
+  schedule, and after a failed run of the schedule a run by hand that passes does
+  not stop the next run of the schedule from trying again.
 
 ## Suites Of The Views
 
@@ -406,21 +408,18 @@ file at a time, no retry), with the helpers of
 [`integration/helpers`](../../integration/helpers/), and start the Freelens that
 `FREELENS_APP` names, through `_electron.launch` of Playwright, which reaches the
 main process of the application as well as its window: a bundle, a folder or an
-executable, and never one installed in `/Applications`. On a machine of a
-developer it is the release of the validation target, Freelens 2.0.0, built from
-`b9b53e16`, its download checked against the checksum the release
-publishes beside it; in CI it is Freelens built from source at that commit by the
-[action](../../.github/actions/build-freelens/action.yaml) the
-[views workflow](../../.github/workflows/views-tests.yaml) and the integration
-workflow share, cached by the commit. On a Linux without a display the runner
-starts them under `xvfb-run`.
+executable, and never one installed in `/Applications`. It is the release of the
+validation target, Freelens 2.0.0, built from `b9b53e16`, its download checked
+against the checksum the release publishes beside it, or Freelens built from source
+at that commit ([how](#the-freelens-of-the-views)). On a Linux without a display the
+runner starts them under `xvfb-run`.
 
 | Command | What it does |
 | --- | --- |
 | `pnpm demo:up` | The environment with the fixtures left in place, once |
 | `pnpm demo:views` | The fixtures of the views and of their tabs, and for who looks at the demo by hand the kubeconfigs of its two readers and what each artifact of the tabs holds: see [TRY-IT.md](TRY-IT.md) |
 | `pnpm e2e:views` | Builds and packs the extension, puts the fixtures of the views and of their tabs in place, waits for the server to remove the requests to Velero it removes, tells the suites what the artifacts of the tabs hold, makes for the run the identity of the views that may not port-forward and the one whose token an `exec` plugin gives, and gives the suites the kubeconfig of the first in `E2E_NO_PORT_FORWARD_KUBECONFIG`, the one of the second in `E2E_EXEC_PLUGIN_KUBECONFIG`, and in `E2E_EXEC_PLUGIN_RUNS` the file of the private state where its plugin, [`local-exec-credential.sh`](../../e2e/scripts/local-exec-credential.sh), names the executable of the process of each of its runs; since the pull request of the identities of T6.1 it makes as well the reader of the README (REQ-288 of SPEC-0018), an account of the installation of the views bound to the Role of the README that reads the views and to its ClusterRole, which lists the storage locations of the whole cluster, and gives its kubeconfig in `E2E_README_READER_KUBECONFIG`; it runs the suites, then removes the identities, their kubeconfigs, the token of the plugin and that file |
-| `E2E_TEST_PATTERN=velero-e2e-journey pnpm e2e:views` | The same for one suite. The pattern is a part of the names of the files, or several separated by spaces: CI runs the suites, the pre-review and FND-10 in six parts, three at a time, each a job with an environment of its own: `velero-e2e-artifacts`; `pre-review`; `velero-e2e-volumes velero-e2e-server velero-e2e-repositories`, the three on the environment of `pnpm demo:up`, for the suites that read what only a server makes; and, on the CRDs of the release alone, the eleven other suites with `extensions`, FND-10, in two parts, and the suite of the actions of SPEC-0017, `velero-e2e-actions`, in one of its own. A run takes every part, or the parts the changes since a commit reach, as [when the long suites run](#when-the-long-suites-run) says. On an environment brought up with `pnpm e2e:cluster:up:definitions` and its static fixtures, `node e2e/scripts/local-demo.mts fixtures-static --context kind-freelens-velero-dev`, which place the installation with the counterparts of what the controllers leave in the one of the demo, the runner places the fixtures of the views and of the adherence, waits for no server, stands in for it at the storage location of the installation while the suites run, and runs only those suites: `velero-e2e-actions velero-e2e-adherence velero-e2e-data-movement velero-e2e-gate velero-e2e-journey velero-e2e-locations velero-e2e-overview velero-e2e-preferences velero-e2e-restores velero-e2e-restricted velero-e2e-scale velero-e2e-schedules extensions` |
+| `E2E_TEST_PATTERN=velero-e2e-journey pnpm e2e:views` | The same for one suite. The pattern is a part of the names of the files, or several separated by spaces: `velero-e2e pre-review extensions` names every suite, the pre-review and FND-10. On the environment of `pnpm demo:up` all of them start, and the ones that read what only a server makes run there alone: `velero-e2e-artifacts`, `pre-review`, `velero-e2e-volumes`, `velero-e2e-server` and `velero-e2e-repositories`. The others are for the CRDs of the release alone: `velero-e2e-actions` and `velero-e2e-restricted` count every PATCH of a schedule, and the server of the demo sends one a minute. `E2E_ENVIRONMENT`, `demo` or `definitions`, names the environment a run is meant for, and stops it on the other. On an environment brought up with `pnpm e2e:cluster:up:definitions` and its static fixtures, `node e2e/scripts/local-demo.mts fixtures-static --context kind-freelens-velero-dev`, which place the installation with the counterparts of what the controllers leave in the one of the demo, the runner places the fixtures of the views and of the adherence, waits for no server, stands in for it at the storage location of the installation while the suites run, and runs only those suites: `velero-e2e-actions velero-e2e-adherence velero-e2e-data-movement velero-e2e-gate velero-e2e-journey velero-e2e-locations velero-e2e-overview velero-e2e-preferences velero-e2e-restores velero-e2e-restricted velero-e2e-scale velero-e2e-schedules extensions` |
 | `pnpm pre-review` | The pass before the review of a milestone |
 
 | Suite | What it proves |
@@ -680,7 +679,7 @@ drawn depends on how old the environment is. What holds at every age is checked
 at every age: each backup is on the line, from the oldest, and no mark is drawn
 over another. What is expected of the days, each with its mark, is expected while
 a day is wider than two marks on the line: in an environment older than that the
-suites stop and say to create it again, which a hosted run always does.
+suites stop and say to create it again.
 
 The status of a synthetic operation is what the reviewed release would have
 written into it in its phase, and nothing else. One that did not start, which is
@@ -728,12 +727,11 @@ under the profile of the run and `tab-fixtures.json`, counts the texts it search
 in the file before anything is timed, and reads the height of one mounted row
 against the one the helpers assume, so that a line height the product changed
 fails by its name, which passed in the run of the suite alone on the final head on
-2026-10-07. The budgets are asserted wherever the suite runs, the hosted
-runner included: when the baseline says that the window cannot time a frame, its
-median over 25 ms, the case fails by name and never passes for that reason, and a
-second run of the job is a decision of a person, with both reports kept. The
-numbers of a run go into the evidence of SPEC-0011 with the machine and the run
-they are of, and a hosted number is copied from its run, never assumed: on the
+2026-10-07. The budgets are asserted wherever the suite runs: when the baseline
+says that the window cannot time a frame, its median over 25 ms, the case fails by
+name and never passes for that reason, and a second run is a decision of a person,
+with both reports kept. The numbers of a run go into the evidence of SPEC-0011 with
+the machine and the run they are of, copied from it and never assumed: on the
 machine of the runs of 2026-10-07 the case took about 4.6 s, the answers 51.1 ms
 at the 95th percentile of 250, the longest frame of a gesture 15.9 and 15.4 of 50
 in the two runs of the final code, 32 rows mounted of 100, an idle frame of 16.6
@@ -742,69 +740,51 @@ run of the suite of T0.7 on the nightly of the validation target, on 2026-10-17:
 the answers 50.4 ms at the 95th percentile, the longest frame of a gesture 21.3 of
 50, 31 rows mounted, an idle frame of 16.7 ms at the median.
 
-Their [workflow](../../.github/workflows/views-tests.yaml) builds Freelens from
-source at the commit of the validation target, through the
-[action](../../.github/actions/build-freelens/action.yaml) it shares with the
-integration tests, or takes the build the cache keeps for that commit, and runs
-the suites, the pre-review and FND-10 on the hosted
-runner in six parts side by side, three at a time: the suite of the
-artifacts; the pre-review; the suites of the volumes, of the server and of the
-repositories, the three parts on the environment with its fixtures and the server of the release, for what only a
-server makes, the files of the store, its bandwidth, a repository and a volume it
-backed up; and the eleven other suites with FND-10, in two parts, and the suite of the actions in a third, on the
-CRDs of the release alone with no controller, where the static fixtures hold the counterparts of what the
-controllers leave in the installation of the demo, each as the release leaves it,
-and the runner stands in for the server at the storage location of the
-installation, writing once a minute the two times the server writes. A first job
-decides which parts a run takes, by
-[`views-plan.mts`](../../e2e/scripts/views-plan.mts) and the rules of
-[`views-parts.json`](../../e2e/views-parts.json): every part at night and by hand,
-none in a run of the schedule that has nothing to prove, and, for a run started by
-hand with a `base`,
-the parts that the files changed since that commit reach
-([when the long suites run](#when-the-long-suites-run)). A change to
-the runner, the environment, the build of Freelens, the main process, the
-toolchain or the rules runs every part, and so does a file no rule knows; a
-document, a unit test, another
-workflow or the configuration of a linter runs none; a view of the renderer or a
-module of common runs the two parts without a controller, with the part of the
-artifacts or of the volumes and the server when it is one of theirs or one of the
-state, the reads, the way between the processes or the frame those parts rest on;
-a style sheet or a component of the frame of the views runs the pre-review with
-them. The pre-review, which alone drives the keyboard and both themes over every
-view, runs for such a change and in every run without a base: a change to the
-structure of one view meets it in the run of the night after its merge. Each part
-is a job that brings up an environment of its own, places its fixtures and runs its
-suites in one run of the runner of `pnpm e2e:views`, within two hours; then, on
-the environment with its fixtures, whatever the suites found, once the environment
-came up, it removes the fixtures of the tabs with the cleanup of the fixtures and
-verifies the installation they leave. A run holds three hosted runners at most: by
-the times of the parts in December 2026, 8 to 24 minutes each, a run of every part
-takes about forty minutes. Until 2026-12-23 every part ran beside the others, and a
-run took about as long as its longest part: on 2026-11-06 the one job took 57
-minutes, and the first run of four parts 21, its longest part 20 minutes 56 seconds, each part about eight minutes of
-environment, placement and cleanup beside its suites. The parts were divided by
-the time of their suites in the one job: 853, 729, 745 and 610 seconds, the 610
-again into the 375 of the five suites that read the server, 380 with FND-10, and
-the 230 of the five that read none, which the part without a controller ran
-together. On 2026-11-07 that part was divided again by the times of its eleven
-suites in the run of main of that day: 317 seconds of suites for the adherence,
-the Overview, the journey, the two readers and FND-10, and 337 for the schedules,
-the locations, the restores, the gate, the scale and the preferences, of the 761 of
-the step that placed the fixtures and ran them. The job
-`views in Freelens v2` passes when the parts the first job chose passed, or when it
-chose none, and a unit test fails if a file of the suites is in no part or in two, a
-session of the integration test in any, or a suite that reads a controller in a part
-that has none. Each part uploads the
-directory of its screenshots and reports, `e2e-artifacts/`, as `views-` and the
-name of the part, and nothing else:
-the private state of the environment is elsewhere, and a test of the workflow
-fails if a path of it is ever named there. Since the pin moved to a commit of the
-host with the fix of its list layout, the scale suite holds BACK-12 and REST-11 to
-their budget, the known exception of
-[SPEC-0015](../specs/SPEC-0015-freelens-v2-host.md#evidence-and-deviations) at the
-target before it, and a run of the job is read as a whole: the pull request of T0.7
-is merged only with every check green on v2.
+They run on a workstation, in two runs of the runner, each within the two hours the
+kubeconfigs of the readers last: [when the long suites run](#when-the-long-suites-run)
+says when they are due, with the commands. The suites of the artifacts, of the volumes,
+of the server and of the repositories, and the pre-review, read what only a server
+makes, the files of the store, its bandwidth, a repository and a volume it backed up:
+they run on the environment of `pnpm demo:up`, its fixtures and the server of the
+release. The other suites and FND-10 run on the CRDs of the release alone with no
+controller, where the static fixtures hold the counterparts of what the controllers
+leave in the installation of the demo, each as the release leaves it, and the runner
+stands in for the server at the storage location of the installation, writing once a
+minute the two times the server writes. After the suites, whatever they found, the
+cleanup removes the fixtures and the verification reads the installation they leave. The
+screenshots and the reports are in `e2e-artifacts/`, which Git ignores; the private
+state of the environment is elsewhere. A unit test fails if the two commands leave a
+file of the suites out, name one twice or on the other environment, or take a session of
+the integration test in. Since the pin moved to a commit of the host with the fix of its
+list layout, the scale suite holds BACK-12 and REST-11 to their budget, the known
+exception of [SPEC-0015](../specs/SPEC-0015-freelens-v2-host.md#evidence-and-deviations)
+at the target before it.
+
+### The Freelens Of The Views
+
+`FREELENS_APP` names a Freelens at the commit of the validation target, the one in
+the header of [SPEC-0015](../specs/SPEC-0015-freelens-v2-host.md): the package of its
+release, its download checked against the checksum published beside it, or a build from
+source. On Linux this makes the build, with the steps of the
+[action](../../.github/actions/build-freelens/action.yaml) of the integration tests, in
+a folder outside this repository and on the Node.js of the `.nvmrc` of Freelens:
+
+```sh
+git clone https://github.com/freelensapp/freelens.git && cd freelens
+git checkout <commit>
+corepack enable && pnpm install --frozen-lockfile
+pnpm config set enablePrePostScripts false --location project
+pnpm build && pnpm build:resources
+cd freelens
+npm_config_user_agent=pnpm node "$(node -p 'require.resolve("electron-builder/cli")')" --publish never --linux dir
+sudo chown root:root dist/linux*-unpacked/chrome-sandbox
+sudo chmod 4755 dist/linux*-unpacked/chrome-sandbox
+export FREELENS_APP="$(echo "$PWD"/dist/linux*-unpacked)"
+```
+
+On Linux `pnpm exec playwright install-deps chromium`, once, in this repository,
+installs the libraries of the system the application needs, and xvfb: with no `DISPLAY`
+the runner starts the suites under `xvfb-run`.
 
 ### The Fixtures Of The Tabs
 
@@ -920,13 +900,10 @@ controller validated, would call the run cleaned with that schedule left in
 `velero-demo`, and the verification would then refuse the installation. Nothing in the scripts
 removes a key of the store: when files of the tabs are in the store and no backup
 comes of them, or a key is left, the cleanup stops and names them, and the way out
-is `pnpm demo:down`. Each part of the hosted job of the views on the environment
-with its fixtures places the fixtures of the tabs on every run and, after its
-suites, runs this cleanup and then the
-verification of the installation it leaves, before it uploads the reports and
-takes the environment down: the removal of the namespaces of the views runs on the
-hosted runner for the first time with the pull request that added the step. In
-the final runs of that pull request, on 2026-10-07, after the twelve suites and
+is `pnpm demo:down`. A whole run of the views ends with this cleanup and then the
+verification of the installation it leaves, before the environment is taken down
+([when the long suites run](#when-the-long-suites-run)). In the final runs of the
+pull request that added the two, on 2026-10-07, after the twelve suites and
 the pre-review, the cleanup took 118 seconds, 42 of them the two deletions the
 server carried out, and the verification 22; on the hosted runner, on 2026-10-13,
 the step took 112 seconds for the cleanup and 9 for the verification. With the
@@ -1135,8 +1112,8 @@ starting no application, which run alone with `pnpm exec vitest run --config
 vitest.integration.config.ts e2e/__tests__/velero-e2e-adherence.tests.ts -t
 "what the suite of the adherence expects, computed by the rules of the
 controller"`. The suite reads the cluster only with `kubectl get` in a namespace
-and the counters of the API server, never inside a measure, and runs in the part
-without a controller of the hosted job (LM6 of SPEC-0013, and its amendments). It
+and the counters of the API server, never inside a measure, and runs where no
+controller does too (LM6 of SPEC-0013, and its amendments). It
 took 137.97 and 132.81 seconds alone on the machine of the runs on 2026-10-26, 4
 minutes 11 seconds and 4 minutes 1 second with the build, the pack and the start
 of its runner, 133.85 seconds in the run of the pattern on 2026-10-27, and
